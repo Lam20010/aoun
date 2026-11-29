@@ -97,6 +97,7 @@ def test_patient_from_referral_to_verified_completion(service):
     old_app = ok(c.get("/patient/plan", headers=h))
     assert old_app["slot"]["id"] == choice["slot_id"] and old_app["ride"]["mode"] == "car"
     assert old_app["sehhaty_ref"] == booking["sehhaty_ref"]
+    assert old_app["attended_slot_at"] is None
     assert not ok(event(c, booking["id"], "missed", "demo-missed"))["replayed"]
     ok(c.post(ROOT+"/operations/tick", headers=ADMIN))
     assert "rebooking_invitation" in [r["kind"]
@@ -104,11 +105,14 @@ def test_patient_from_referral_to_verified_completion(service):
     next_choice = ok(c.post(ROOT+"/patient/options", headers=h))["options"][0]
     assert next_choice["slot_id"] != choice["slot_id"] and next_choice["ride"]
     new_booking = ok(book(c, h, next_choice))
+    booked_time = ok(c.get("/patient/plan", headers=h))["slot"]["iso"]
     result = ok(event(c, new_booking["id"], "completed", "demo-complete"))
     assert result["outcome"] == "completed"
     assert ok(event(c, new_booking["id"], "completed", "demo-complete"))["replayed"]
     assert event(c, new_booking["id"], "missed", "demo-complete").status_code == 409
-    assert ok(c.get("/patient/plan", headers=h))["case_status"] == "completed"
+    completed = ok(c.get("/patient/plan", headers=h))
+    assert completed["case_status"] == "completed" and completed["attended_slot_at"] == booked_time
+    assert completed["result_ids"] == []
     assert district(c)["completed"] == 1
     decisions = ok(c.get(ROOT+"/operations/trace/C1042", headers=ADMIN))["decisions"]
     assert {d["agent"] for d in decisions} >= {"eligibility", "behavioral", "resource", "follow_up"}

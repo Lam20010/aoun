@@ -45,6 +45,7 @@ class Value(Strict):
 
 
 class ResultsIn(Strict):
+    booking_id: str | None = Field(default=None, min_length=1, max_length=100)
     screening: str = Field(pattern=r"^[a-z_]{3,40}$")
     values: list[Value] = Field(min_length=1, max_length=6)
     summary: str = Field(default="", max_length=600)
@@ -240,14 +241,14 @@ def doctor_catalog(doc=Depends(current_doctor)):
 @router.get("/doctor/api/me")
 def me(request: Request, doc=Depends(current_doctor)):
     db = request.app.state.db
-    rows = db.all("""SELECT b.status AS bstatus, b.sehhaty_ref, sl.start_local, sl.kind, sl.facility_id, c.screening, r.*
+    rows = db.all("""SELECT b.id AS booking_id, b.status AS bstatus, b.sehhaty_ref, sl.start_local, sl.kind, sl.facility_id, c.screening, r.*
                      FROM bookings b JOIN slots sl ON sl.id = b.slot_id JOIN cases c ON c.id = b.case_id
                      JOIN residents r ON r.id = c.resident_id
                      WHERE sl.doctor_id = ? AND b.status IN ('confirmed','attended') ORDER BY sl.start_local""", doc["id"])
     unread = {r["resident_id"]: r["n"] for r in db.all(
         """SELECT resident_id, COUNT(*) AS n FROM messages WHERE doctor_id = ? AND sender = 'patient' GROUP BY resident_id""", doc["id"])}
     return {"doctor": doc, "facility": catalog.facility(doc["facility"]),
-            "appointments": [{"patient": r["id"], "alias": _alias(r), "start": r["start_local"], "kind": r["kind"],
+            "appointments": [{"booking_id": r["booking_id"], "patient": r["id"], "alias": _alias(r), "start": r["start_local"], "kind": r["kind"],
                               "status": r["bstatus"], "screening": r["screening"],
                               "screening_ar": catalog.SCREENINGS.get(r["screening"], {}).get("ar", r["screening"]),
                               "screening_en": catalog.SCREENINGS.get(r["screening"], {}).get("en", r["screening"]),
@@ -336,14 +337,25 @@ def add_results(rid: str, body: ResultsIn, request: Request, doc=Depends(current
                       (rid_, rid, doc["facility"], doc["id"], "lab", body.screening, v.test_key, v.value.strip(), t[3],
                        _flag(body.screening, v.test_key, v.value.strip()), vault.encrypt(f"{t[1]}|{t[2]}"),
                        vault.encrypt(f"{body.summary}|{body.summary}") if body.summary else None, _now().date().isoformat(), "aoun"))
-        # A lab result verifies only the matching screening with this clinician.
-        from .coordination.followup import clinic_outcome
-        from .coordination.common import clock
-        matched = c.execute("""SELECT b.id FROM bookings b JOIN cases sc ON sc.id=b.case_id JOIN slots s ON s.id=b.slot_id
-                               WHERE b.status='confirmed' AND sc.resident_id=? AND sc.screening=? AND s.doctor_id=?""",
-                            (rid,body.screening,doc["id"])).fetchall()
-        for booking in matched:
-            clinic_outcome(c,"result-"+booking["id"],booking["id"],"completed",clock(request.app.state.settings))
+        # Older clients omit the visit ID. Only infer it when the match is unique.
+        query = """SELECT b.id, sc.screening FROM bookings b JOIN cases sc ON sc.id=b.case_id
+                   JOIN slots s ON s.id=b.slot_id WHERE b.status IN ('confirmed','attended')
+                   AND sc.resident_id=? AND s.doctor_id=?"""
+        if body.booking_id:
+            booking = c.execute(query + " AND b.id=?", (rid, doc["id"], body.booking_id)).fetchone()
+            if not booking:
+                raise HTTPException(404, "visit_not_found")
+        else:
+            matches = c.execute(query + " AND sc.screening=?", (rid, doc["id"], body.screening)).fetchall()
+            if len(matches) > 1:
+                raise HTTPException(409, "choose_appointment")
+            booking = matches[0] if matches else None
+        if booking and booking["screening"] == body.screening:
+            from .coordination.followup import clinic_outcome
+            from .coordination.common import clock
+            clinic_outcome(c, "result-" + booking["id"], booking["id"], "completed", clock(request.app.state.settings))
+            c.executemany("INSERT INTO booking_results(record_id,booking_id) VALUES (?,?)",
+                          [(record_id, booking["id"]) for record_id in ids])
         _log(c, rid, doc["id"], "added_result")
         dist = c.execute("SELECT district FROM residents WHERE id = ?", (rid,)).fetchone()["district"]
         link.record(c, dist, "result")

@@ -128,6 +128,22 @@ def plan_for_case(db, case_id: str, call_id: str | None = None) -> dict:
     if plan and ride and ride["mode"] == "car":
         ride["pickup_minutes"] = plan["pickup_minutes"] or 30
     case = db.one("SELECT screening, status, resident_id FROM cases WHERE id = ?", case_id)
+    attended = None
+    result_ids = []
+    if case["status"] == "completed":
+        attended = db.one("""SELECT b.id,s.start_local,s.doctor_id,s.facility_id FROM bookings b
+                             JOIN slots s ON s.id=b.slot_id WHERE b.case_id=? AND b.status='attended'
+                             ORDER BY s.start_local DESC, b.id LIMIT 1""", case_id)
+    if attended:
+        links = db.all("SELECT record_id FROM booking_results WHERE booking_id=? ORDER BY record_id", attended["id"])
+        result_ids = [row["record_id"] for row in links]
+        # Older doctor-entered results have a completion receipt and a day, but no booking link.
+        if not links and db.one("SELECT 1 FROM clinic_receipts WHERE event_id=?", "result-" + attended["id"]):
+            matching = db.all("""SELECT id FROM records WHERE resident_id=? AND screening=? AND source='aoun'
+                                 AND doctor_id=? AND facility_id=? AND substr(taken_at,1,10)=? ORDER BY id""",
+                              case["resident_id"], case["screening"], attended["doctor_id"],
+                              attended["facility_id"], attended["start_local"][:10])
+            result_ids = [row["id"] for row in matching]
     scr = catalog.SCREENINGS.get(case["screening"], {})
     person = db.one("SELECT * FROM residents WHERE id = ?", case["resident_id"])
     ref = db.one("SELECT sehhaty_ref FROM bookings WHERE case_id = ? AND status = 'confirmed'", case_id) if confirmed else None
@@ -135,7 +151,7 @@ def plan_for_case(db, case_id: str, call_id: str | None = None) -> dict:
             "sehhaty_ref": ref["sehhaty_ref"] if ref else None,
             "prefs": [p for p in ((plan["prefs"] if plan else "") or "").split(",") if p],
             "screening": case["screening"], "screening_ar": scr.get("ar", ""), "screening_en": scr.get("en", ""),
-            "case_status": case["status"]}
+            "case_status": case["status"], "result_ids": result_ids, "attended_slot_at": attended["start_local"] if attended else None}
 
 
 def _two(enc: str | None, vault) -> tuple[str, str]:
@@ -160,7 +176,7 @@ def record_view(r, vault, files: list) -> dict:
             "unit": r["unit"], "flag": r["flag"], "range": test, "title_ar": title_ar, "title_en": title_en,
             "summary_ar": sum_ar, "summary_en": sum_en, "taken_at": r["taken_at"], "source": r["source"],
             "facility": {"id": f["id"], "kind": f["kind"], "name_ar": f["name_ar"], "name_en": f["name_en"]},
-            "doctor": {"name_ar": doc["name_ar"], "name_en": doc["name_en"]} if doc else None,
+            "doctor": {"id": doc["id"], "name_ar": doc["name_ar"], "name_en": doc["name_en"]} if doc else None,
             "files": [x for x in files if x["record_id"] == r["id"]]}
 
 

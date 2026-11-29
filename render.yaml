@@ -13,6 +13,8 @@ services:
         generateValue: true
       - key: AOUN_ADMIN_KEY
         generateValue: true
+      - key: AOUN_CLINIC_KEY
+        generateValue: true
       - key: AOUN_PHONE_ENC_KEY
         generateValue: true
       - key: AOUN_WEBHOOK_SECRET

@@ -1,6 +1,6 @@
 // «حيّ عون» and «وقت الإبرة؟» (calm mode): the neighbourhood game from the presentation design.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, LayoutChangeEvent, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, GestureResponderEvent, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,24 +36,30 @@ function IsoIcon({ k, c }: { k: string; c?: string[] }) {
 /** A token the person drags with a finger, inside an area measured in percent. */
 function Drag({ x, y, onMove, onDrop, children }: { x: number; y: number; onMove: (x: number, y: number) => void; onDrop: (x: number, y: number) => void; children: React.ReactNode }) {
   const area = useRef({ w: 1, h: 1 });
-  const start = useRef({ x, y });
-  const pos = useRef({ x, y }); pos.current = { x, y };
-  const pr = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: () => { start.current = { ...pos.current }; },
-    onPanResponderMove: (_, g) => onMove(Math.max(4, Math.min(96, start.current.x + g.dx / area.current.w * 100)), Math.max(6, Math.min(94, start.current.y + g.dy / area.current.h * 100))),
-    onPanResponderRelease: () => onDrop(pos.current.x, pos.current.y),
-  }), [onMove, onDrop]);
+  const start = useRef({ x, y, pageX: 0, pageY: 0 });
+  const position = (e: GestureResponderEvent) => {
+    const origin = start.current;
+    return {
+      x: Math.max(4, Math.min(96, origin.x + (e.nativeEvent.pageX - origin.pageX) / area.current.w * 100)),
+      y: Math.max(6, Math.min(94, origin.y + (e.nativeEvent.pageY - origin.pageY) / area.current.h * 100)),
+    };
+  };
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" onLayout={(e: LayoutChangeEvent) => { area.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }; }}>
-      <View {...pr.panHandlers} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: [{ translateX: -24 }, { translateY: -24 }] }}>{children}</View>
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" onLayout={({ nativeEvent: { layout } }) => {
+      area.current = { w: Math.max(1, layout.width), h: Math.max(1, layout.height) };
+    }}>
+      <View onStartShouldSetResponder={() => true}
+        onResponderGrant={({ nativeEvent }) => { start.current = { x, y, pageX: nativeEvent.pageX, pageY: nativeEvent.pageY }; }}
+        onResponderMove={(e) => { const p = position(e); onMove(p.x, p.y); }}
+        onResponderRelease={(e) => { const p = position(e); onDrop(p.x, p.y); }}
+        style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: [{ translateX: -24 }, { translateY: -24 }] }}>{children}</View>
     </View>
   );
 }
 
 /** One falling date: tap it before it lands. */
 function Falling({ x, delay, dur, gone, onTake }: { x: string; delay: number; dur: number; gone: boolean; onTake: () => void }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: dur, delay, easing: Easing.linear, useNativeDriver: true }));
     loop.start(); return () => loop.stop();
@@ -68,12 +74,24 @@ function Falling({ x, delay, dur, gone, onTake }: { x: string; delay: number; du
   );
 }
 
+function initialActivity(id: string) {
+  const st = { id, hit: [] as number[], pos: [] as [number, number][], placed: [] as boolean[], holes: [] as number[], won: false };
+  if (id === 'boxes') { st.pos = [[15, 28], [22, 58], [12, 84]]; st.placed = [false, false, false]; }
+  if (id === 'plant') { st.pos = [[25, 86], [50, 86], [75, 86]]; st.placed = [false, false, false]; st.holes = [-1, -1, -1]; }
+  return st;
+}
+
 export default function GameScreen() {
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const calm = mode === 'calm';
+  return <DistrictGame key={calm ? 'calm' : 'district'} calm={calm} />;
+}
+
+function DistrictGame({ calm }: { calm: boolean }) {
   const { lang } = useT();
   const L = lang === 'ar' ? 'ar' : 'en';
   const tx = (o: { ar: string; en: string }) => o[L];
   const T = (ar: string, en: string) => (L === 'ar' ? ar : en);
-  const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
   const insets = useSafeAreaInsets();
   // The scene is drawn to the screen's real width (measured), so it fits on any phone or in a browser frame.
   const win = useWindowDimensions();
@@ -83,18 +101,23 @@ export default function GameScreen() {
   const plan = useApp((s) => s.plan);
   const stored = useApp((s) => s.game);
   const set = useApp((s) => s.set);
-  const g: Game = freshDay(stored ?? GAME0(today()), today());
-  const [calm, setCalm] = useState(modeParam === 'calm');
-  useEffect(() => { setCalm(modeParam === 'calm'); }, [modeParam]);
+  const day = today();
+  const g = useMemo(() => freshDay(stored ?? GAME0(day), day), [stored, day]);
+  const [initialChallenge] = useState(() => {
+    if (!calm) return { task: null, activity: null };
+    const task = NPC_ORDER.find((id) => !g.done[id]) ?? null;
+    const activity = task ? null : ['dates', 'plant', 'boxes', 'litter'].find((id) => !g.actsDone[id]) ?? 'dates';
+    return { task, activity };
+  });
   const [tab, setTab] = useState<'hood' | 'shop' | 'acts' | 'store'>('hood');
   const [msg, setMsg] = useState('');
   const [sel, setSel] = useState<string | null>(null);
   const [tasksOpen, setTasksOpen] = useState(false);
-  const [task, setTask] = useState<string | null>(null);
+  const [task, setTask] = useState<string | null>(initialChallenge.task);
   const [won, setWon] = useState(false);
   const [tok, setTok] = useState({ x: 9, y: 76 });
   const [fixed, setFixed] = useState<number[]>([]);
-  const [act, setAct] = useState<{ id: string; hit: number[]; pos: [number, number][]; placed: boolean[]; holes: number[]; won: boolean } | null>(null);
+  const [act, setAct] = useState(() => initialChallenge.activity ? initialActivity(initialChallenge.activity) : null);
   const [calmT, setCalmT] = useState(0);
   const [cheer, setCheer] = useState(false);
   const [news, setNews] = useState<DistrictNews | null>(null);
@@ -110,47 +133,57 @@ export default function GameScreen() {
     saveSoon({ game: true, helped });
   }, [set]);
 
-  const openTask = useCallback((id: string) => { setTask(id); setWon(false); setTok({ x: 9, y: 76 }); setFixed([]); setAct(null); say(tx(NPC[id].ask)); }, [say]); // eslint-disable-line react-hooks/exhaustive-deps
-  const startAct = useCallback((id: string) => {
-    const st = { id, hit: [] as number[], pos: [] as [number, number][], placed: [] as boolean[], holes: [] as number[], won: false };
-    if (id === 'boxes') { st.pos = [[15, 28], [22, 58], [12, 84]]; st.placed = [false, false, false]; }
-    if (id === 'plant') { st.pos = [[25, 86], [50, 86], [75, 86]]; st.placed = [false, false, false]; st.holes = [-1, -1, -1]; }
-    setAct(st); setTask(null); setMsg(tx(ACTS[id].how)); say(tx(ACTS[id].how));
-  }, [say]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openTask = (id: string) => {
+    setTask(id); setWon(false); setTok({ x: 9, y: 76 }); setFixed([]); setAct(null); say(tx(NPC[id].ask));
+  };
+  const startAct = (id: string) => {
+    setAct(initialActivity(id)); setTask(null); setMsg(tx(ACTS[id].how)); say(tx(ACTS[id].how));
+  };
 
+  // The timer and the last activity can finish together. Award the calm bonus once.
+  const rewarded = useRef(false);
   const doCheer = useCallback(() => {
+    if (rewarded.current) return;
+    rewarded.current = true;
     setCheer(true); setTask(null); setAct(null);
     update({ pts: (useApp.getState().game?.pts ?? 300) + 150 });
-    say(T('خلصنا! ساعدتِ جارنا، وأنتِ بعد كنتِ شجاعة اليوم.', 'All done! You helped a neighbour, and you were brave today.'));
-  }, [update, say]); // eslint-disable-line react-hooks/exhaustive-deps
+    say(L === 'ar' ? 'خلصنا! ساعدتِ جارنا، وأنتِ بعد كنتِ شجاعة اليوم.' : 'All done! You helped a neighbour, and you were brave today.');
+  }, [update, say, L]);
 
-  // Calm mode: start with the next neighbour (or an activity) and a 40-second timer.
+  const introduce = useEffectEvent(() => {
+    if (initialChallenge.task) say(tx(NPC[initialChallenge.task].ask));
+    else if (initialChallenge.activity) say(tx(ACTS[initialChallenge.activity].how));
+  });
+  useEffect(() => { if (calm) introduce(); }, [calm]);
+  const finishCalm = useEffectEvent(doCheer);
+  const challengeWon = won || !!act?.won;
   useEffect(() => {
-    if (!calm) return;
-    setCheer(false); setCalmT(0);
-    const next = NPC_ORDER.find((x) => !g.done[x]);
-    if (next) openTask(next); else startAct(['dates', 'plant', 'boxes', 'litter'].find((x) => !g.actsDone[x]) || 'dates');
-    const i = setInterval(() => setCalmT((t) => t + 1), 1000);
-    return () => clearInterval(i);
-  }, [calm]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (calm && !cheer && calmT >= CALM_SECONDS) doCheer(); }, [calm, calmT, cheer, doCheer]);
+    if (!calm || !challengeWon || cheer) return;
+    const finish = setTimeout(() => finishCalm(), 1800);
+    return () => clearTimeout(finish);
+  }, [calm, challengeWon, cheer]);
+  useEffect(() => {
+    if (!calm || cheer) return;
+    const started = Date.now();
+    const tick = setInterval(() => setCalmT(Math.min(CALM_SECONDS, Math.floor((Date.now() - started) / 1000))), 1000);
+    const finish = setTimeout(() => finishCalm(), CALM_SECONDS * 1000);
+    return () => { clearInterval(tick); clearTimeout(finish); };
+  }, [calm, cheer]);
 
   const winTask = () => {
     if (!task || won) return;
     const n = NPC[task]; setWon(true);
     update({ pts: g.pts + n.gain, done: { ...g.done, [task]: true } }, g.done[task] ? 0 : 1);
     say(tx(n.thanks));
-    if (calm) setTimeout(doCheer, 1800);
   };
   const winAct = (a = act) => {
     if (!a || a.won) return;
     const A = ACTS[a.id]; setAct({ ...a, won: true });
     update({ pts: g.pts + A.gain, actsDone: { ...g.actsDone, [a.id]: true } });
     setMsg(tx(A.thanks)); say(tx(A.thanks));
-    if (calm) setTimeout(doCheer, 1700);
   };
-  const closeTask = () => { if (calm && !won) return doCheer(); setTask(null); setMsg(won ? T('ساعدتِ جارك! حيّك صار أحسن.', 'You helped your neighbour!') : msg); };
-  const closeAct = () => { if (calm && !act?.won) return doCheer(); setAct(null); };
+  const closeTask = () => { if (calm) return doCheer(); setTask(null); setMsg(won ? T('ساعدتِ جارك! حيّك صار أحسن.', 'You helped your neighbour!') : msg); };
+  const closeAct = () => { if (calm) return doCheer(); setAct(null); };
 
   const scene = useMemo(() => buildScene(g, L), [g, L]);
   const lvl = level(g);
@@ -189,7 +222,7 @@ export default function GameScreen() {
     if (act.id === 'boxes') { const n = placed.filter(Boolean).length; placed[i] = true; pos[i] = [66 + (n % 2) * 14, 40 + Math.floor(n / 2) * 14]; }
     else { if (hole < 0 || holes[hole] >= 0) return; holes[hole] = i; placed[i] = true; pos[i] = [[25, 55, 80][hole], [32, 22, 42][hole] - 6]; }
     const nx = { ...act, pos, placed, holes }; setAct(nx);
-    if (placed.filter(Boolean).length >= ACTS[act.id].need) setTimeout(() => winAct(nx), 250);
+    if (placed.filter(Boolean).length >= ACTS[act.id].need) winAct(nx);
   };
   const N = task ? NPC[task] : null;
   const A = act ? ACTS[act.id] : null;
@@ -308,7 +341,7 @@ export default function GameScreen() {
                   <Path d="M9 76 C 30 76, 40 50, 60 45 S 85 30, 91 24" stroke="#FFFFFF" strokeWidth={9} fill="none" strokeLinecap="round" />
                   <Path d="M9 76 C 30 76, 40 50, 60 45 S 85 30, 91 24" stroke="#E2D36B" strokeWidth={1.2} fill="none" strokeDasharray="3 3" />
                 </Svg>
-                <Pressable onPress={() => { setTok({ x: 91, y: 24 }); setTimeout(winTask, 300); }} accessibilityRole="button" accessibilityLabel={N.goal ? tx(N.goal) : ''}
+                <Pressable onPress={() => { setTok({ x: 91, y: 24 }); winTask(); }} accessibilityRole="button" accessibilityLabel={N.goal ? tx(N.goal) : ''}
                   style={[s.goal, { left: '91%', top: '24%' }]}><Icon d={ICON.plus} size={18} color={'#1574AD'} /><Txt size={10} weight="800">{N.goal ? tx(N.goal) : ''}</Txt></Pressable>
                 <Drag x={tok.x} y={tok.y} onMove={(x, y) => setTok({ x, y })} onDrop={(x, y) => { if (Math.hypot(x - 91, y - 24) < 13) winTask(); }}>
                   <View style={[s.npcI, { width: 48, height: 48, borderRadius: 24, backgroundColor: N.c, borderWidth: 3, borderColor: '#FFF' }]}><Txt size={18} weight="800" center>{N.i}</Txt></View>
@@ -317,7 +350,7 @@ export default function GameScreen() {
             )}
             {N.type === 'tap' && !won && [[22, 52], [50, 52], [78, 52]].map(([x, y], i) => { const fx = fixed.includes(i);
               return (
-                <Pressable key={i} onPress={() => { if (fx) return; const nf = fixed.concat([i]); setFixed(nf); if (nf.length >= 3) setTimeout(winTask, 250); }}
+                <Pressable key={i} onPress={() => { if (fx) return; const nf = fixed.concat([i]); setFixed(nf); if (nf.length >= 3) winTask(); }}
                   style={[s.hole, { left: `${x}%`, top: `${y}%`, backgroundColor: fx ? '#BAC94A' : '#E2D36B' }]} accessibilityLabel={fx ? T('تم التصليح', 'Fixed') : T('صلّحي الحفرة', 'Fix the pothole')}>
                   <Txt size={12} weight="800" center>{fx ? '✓' : T('حفرة', 'Hole')}</Txt>
                 </Pressable>
@@ -344,10 +377,10 @@ export default function GameScreen() {
           <View style={[s.area, { backgroundColor: A.type === 'tap' ? '#DDE6A8' : '#EFE7CC', overflow: 'hidden' }]}>
             {A.type === 'fall' && !act.won && Array.from({ length: 12 }, (_, i) => (
               <Falling key={i} x={`${8 + ((i * 37) % 84)}%`} delay={(i * 550) % 5000} dur={3600 + (i % 4) * 700} gone={act.hit.includes(i)}
-                onTake={() => { const hit = act.hit.concat([i]); const nx = { ...act, hit }; setAct(nx); if (hit.length >= A.need) setTimeout(() => winAct(nx), 200); }} />
+                onTake={() => { const hit = act.hit.concat([i]); const nx = { ...act, hit }; setAct(nx); if (hit.length >= A.need) winAct(nx); }} />
             ))}
             {A.type === 'tap' && !act.won && [[30, 20], [70, 28], [45, 45], [85, 55], [25, 62], [60, 75], [88, 88]].map(([x, y], i) => act.hit.includes(i) ? null : (
-              <Pressable key={i} onPress={() => { const hit = act.hit.concat([i]); const nx = { ...act, hit }; setAct(nx); if (hit.length >= A.need) setTimeout(() => winAct(nx), 200); }}
+              <Pressable key={i} onPress={() => { const hit = act.hit.concat([i]); const nx = { ...act, hit }; setAct(nx); if (hit.length >= A.need) winAct(nx); }}
                 style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: [{ translateX: -18 }, { translateY: -18 }] }} hitSlop={8}>
                 <Svg width={36} height={36} viewBox="0 0 24 24"><Path d={['M8 4 h8 v16 h-8 z', 'M5 7 L12 4 L19 8 L17 17 L9 20 L4 14 Z', 'M10 3 h4 v4 l2 3 v11 h-8 V10 l2-3 z'][i % 3]} fill={['#6C8CBF', '#FFFFFF', '#59C2F9'][i % 3]} stroke="#0E2E45" strokeWidth={1} /></Svg>
               </Pressable>
@@ -366,7 +399,7 @@ export default function GameScreen() {
                       if (act.id === 'boxes') { if (Math.abs(nx - 75) < 17 && Math.abs(ny - 47) < 17) { const n = placed.filter(Boolean).length; placed[i] = true; pos[i] = [66 + (n % 2) * 14, 40 + Math.floor(n / 2) * 14]; } }
                       else { let hb = -1, hd = 13; [[25, 32], [55, 22], [80, 42]].forEach(([hx, hy], h) => { if (holes[h] >= 0) return; const d = Math.hypot(hx - nx, hy - ny); if (d < hd) { hd = d; hb = h; } });
                         if (hb >= 0) { holes[hb] = i; placed[i] = true; pos[i] = [[25, 55, 80][hb], [32, 22, 42][hb] - 6]; } }
-                      const nxA = { ...act, pos, placed, holes }; setAct(nxA); if (placed.filter(Boolean).length >= A.need) setTimeout(() => winAct(nxA), 250);
+                      const nxA = { ...act, pos, placed, holes }; setAct(nxA); if (placed.filter(Boolean).length >= A.need) winAct(nxA);
                     }}>
                     <IsoIcon k={act.id === 'boxes' ? 'house' : 'park'} c={act.id === 'boxes' ? ['#F3E3B5', '#E2D3A0', '#CDB98A', '#CDB98A'] : ['#BAC94A', '#7A5434', '#7A5434', '#BAC94A']} />
                   </Drag>
@@ -384,7 +417,7 @@ export default function GameScreen() {
           <Avatar size={110} talking />
           <Txt size={22} weight="800" center>{T('خلصنا! ساعدتِ جارنا، وأنتِ بعد كنتِ شجاعة اليوم.', 'All done! You helped a neighbour, and you were brave today.')}</Txt>
           <Row gap={4}><Coin size={22} /><Txt size={18} weight="800">+150</Txt></Row>
-          <Pressable onPress={() => { setCheer(false); setCalm(false); }} style={[s.btn, { backgroundColor: C.mint, alignSelf: 'stretch' }]}><Txt size={16} weight="800" center>{T('رجوع لحيّك', 'Back to your district')}</Txt></Pressable>
+          <Pressable onPress={() => router.setParams({ mode: 'district' })} style={[s.btn, { backgroundColor: C.mint, alignSelf: 'stretch' }]}><Txt size={16} weight="800" center>{T('رجوع لحيّك', 'Back to your district')}</Txt></Pressable>
         </View>
       )}
     </View>

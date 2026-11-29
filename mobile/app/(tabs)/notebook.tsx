@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -18,8 +18,7 @@ export default function Notebook() {
   const { t, rtl, lang, locale, pick } = useT();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ seg?: Seg }>();
-  const [seg, setSeg] = useState<Seg>('tests');
-  useEffect(() => { if (params.seg) setSeg(params.seg); }, [params.seg]);
+  const seg = params.seg === 'results' || params.seg === 'prefs' ? params.seg : 'tests';
   const me = useApp((s) => s.me);
   const plan = useApp((s) => s.plan);
   const [rec, setRec] = useState<Records | null>(null);
@@ -53,7 +52,7 @@ export default function Notebook() {
         <Txt size={13} color="rgba(255,255,255,.9)">{t('nbDone')} {done}/{tests.length}</Txt>
       </LinearGradient>
 
-      <Segments<Seg> value={seg} onChange={setSeg} items={[{ key: 'tests', label: t('tests') }, { key: 'results', label: t('results') }, { key: 'prefs', label: t('prefs') }]} />
+      <Segments<Seg> value={seg} onChange={(seg) => router.setParams({ seg })} items={[{ key: 'tests', label: t('tests') }, { key: 'results', label: t('results') }, { key: 'prefs', label: t('prefs') }]} />
 
       {seg === 'tests' && tests.map((x) => (
         <Card key={x.key} style={[s.row, x.booked && { backgroundColor: C.lavender }]} onPress={() => router.push(x.booked ? '/plan' : '/booking')}>

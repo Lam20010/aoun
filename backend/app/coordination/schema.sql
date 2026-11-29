@@ -57,6 +57,11 @@ CREATE TABLE IF NOT EXISTS clinic_receipts (
     outcome TEXT NOT NULL,
     received_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS booking_results (
+    record_id TEXT PRIMARY KEY REFERENCES records(id),
+    booking_id TEXT NOT NULL REFERENCES bookings(id)
+);
+CREATE INDEX IF NOT EXISTS results_for_booking ON booking_results(booking_id);
 CREATE TABLE IF NOT EXISTS agent_trace (
     id TEXT PRIMARY KEY,
     agent TEXT NOT NULL,

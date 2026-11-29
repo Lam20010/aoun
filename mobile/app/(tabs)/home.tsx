@@ -4,7 +4,7 @@
 //      Friday prayer, a group walk) and what the Ministry approved for the district,
 //   3. «خطتك»: one line showing how far the plan has come, with the visit card,
 //   4. «رعايتي»: care plan, family, the walkway, «حيّ عون», «وقت الإبرة؟», record and messages.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Image, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
@@ -23,9 +23,8 @@ import { useApp } from '../../src/store';
 import { api, refresh } from '../../src/api';
 import { placeName } from '../../src/data/plan';
 import { demoFirstName } from '../../src/data/profile';
-import { freshDay, GAME0 } from '../../src/data/game';
 import { L, Tip, tipsFor } from '../../src/data/awareness';
-import type { DistrictNews, Records, Walks } from '../../src/types';
+import type { DistrictNews, Records } from '../../src/types';
 
 type Ev = { id: string; kind: string; start: string; end: string; title_ar: string; title_en: string; place_ar: string; place_en: string;
   lat: number; lon: number; who_ar: string; who_en: string; free: boolean; bookable?: boolean };
@@ -46,20 +45,16 @@ export default function Home() {
   const plan = useApp((s) => s.plan);
   const me = useApp((s) => s.me);
   const voice = useApp((s) => s.voice);
-  const game = useApp((s) => s.game);
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const [news, setNews] = useState<DistrictNews & { events?: Ev[] } | null>(null);
-  const [walks, setWalks] = useState<Walks | null>(null);
   const [rec, setRec] = useState<Records | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [ev, setEv] = useState<Ev | null>(null);
-  const [gridW, setGridW] = useState(0);
   const load = useCallback(() => {
     setBusy(true);
     refresh().then(() => setOffline(false)).catch(() => setOffline(true)).finally(() => setBusy(false));
     api.district().then((d) => setNews(d as never)).catch(() => {});
-    api.walks().then(setWalks).catch(() => {});
     api.records().then(setRec).catch(() => {});
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -67,28 +62,30 @@ export default function Home() {
   const slot = plan?.slot ?? null;
   const seh = me?.sehhaty;
   const name = (lang === 'ar' ? seh?.first_name_ar : seh?.first_name_en) || demoFirstName(me?.gender ?? voice, lang);
-  const pts = freshDay(game ?? GAME0(''), '').pts;
   const tips = useMemo(() => tipsFor(plan?.screening), [plan?.screening]);
   const events = (news?.events ?? []).slice(0, 6);
   const challenge = news?.interventions.find((x) => x.kind === 'challenge');
 
   // the plan, one line
-  const results = (rec?.records ?? []).filter((r) => r.source === 'aoun');
-  const visited = !!slot && new Date(slot.iso).getTime() < Date.now();
+  const visited = plan?.case_status === 'completed';
+  const results = (rec?.records ?? []).filter((r) => plan?.result_ids?.includes(r.id));
+  const firstResultDay = results.map((r) => r.taken_at.slice(0, 10)).sort()[0];
+  const followedUp = !!firstResultDay && !!rec?.notes.some((n) => n.created_at.slice(0, 10) >= firstResultDay
+    && results.some((r) => r.doctor?.id === n.doctor.id));
   const raw = [
-    { label: T('الحجز', 'Booked'), done: !!slot },
-    { label: T('التأكيد', 'Confirmed'), done: !!plan?.confirmed },
-    { label: T('يوم الفحص', 'Visit'), done: visited || results.length > 0 },
+    { label: T('الحجز', 'Booked'), done: !!slot || visited },
+    { label: T('التأكيد', 'Confirmed'), done: !!plan?.confirmed || visited },
+    { label: T('يوم الفحص', 'Visit'), done: visited },
     { label: T('النتيجة', 'Result'), done: results.length > 0 },
-    { label: T('المتابعة', 'Follow-up'), done: results.length > 0 && (rec?.notes.length ?? 0) > 0 },
+    { label: T('المتابعة', 'Follow-up'), done: followedUp },
   ];
   // A step counts only when the ones before it are done (a result from an older visit does not skip ahead).
   const steps = raw.map((x, i) => ({ ...x, done: raw.slice(0, i + 1).every((y) => y.done) }));
   const doneN = steps.filter((x) => x.done).length;
   const next = steps.find((x) => !x.done);
-  const nextText = !slot ? T('الخطوة الجاية: نحجز موعد فحصك', 'Next: book your check-up')
-    : !plan?.confirmed ? T('الخطوة الجاية: أكّدي الموعد', 'Next: confirm the visit')
-    : !visited ? T(`الخطوة الجاية: فحصك ${when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`, `Next: your visit, ${when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`)
+  const nextText = !slot && !visited ? T('الخطوة الجاية: نحجز موعد فحصك', 'Next: book your check-up')
+    : !plan?.confirmed && !visited ? T('الخطوة الجاية: أكّدي الموعد', 'Next: confirm the visit')
+    : slot && !visited ? T(`الخطوة الجاية: فحصك ${when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`, `Next: your visit, ${when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`)
     : !results.length ? T('الخطوة الجاية: الطبيب يراجع نتيجتك', 'Next: the doctor reviews your result')
     : T('نتيجتك وصلت، شوفي ملاحظات الطبيب', 'Your result is in; see the doctor\'s notes');
 
@@ -108,7 +105,7 @@ export default function Home() {
     { key: 'walk', label: T('المشي', 'Walk'), icon: ICON.walk, to: '/walk' },
   ];
   // What the agent can do right now, from where the person is in the plan.
-  const asks = !slot
+  const asks = !slot && !visited
     ? [T('احجزي لي أقرب موعد', 'Book me the nearest time'), T('ليش أسوي الفحص؟', 'Why this check?'), T('أبي طبيبة', 'I want a female doctor'), T('ما عندي مشوار', 'I have no ride')]
     : results.length
     ? [T('اقرئي نتيجتي', 'Read my result'), T('وش قال الطبيب؟', 'What did the doctor say?'), T('اقرئي أدويتي', 'Read my medicines')]

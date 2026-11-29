@@ -22,14 +22,24 @@ export default function Appointments() {
   const [seg, setSeg] = useState<'next' | 'past'>('next');
   const [rec, setRec] = useState<Records | null>(null);
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now);
   const load = useCallback(() => {
+    setNow(Date.now());
     setBusy(true);
     Promise.all([refresh().catch(() => {}), api.records().then(setRec).catch(() => {})]).finally(() => setBusy(false));
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const slot = plan?.slot ?? null;
-  const upcoming = slot && new Date(slot.iso).getTime() > Date.now() ? slot : null;
+  const startsAt = slot ? new Date(slot.iso).getTime() : 0;
+  useFocusEffect(useCallback(() => {
+    const remaining = startsAt - now;
+    if (remaining <= 0) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(remaining, 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [startsAt, now]));
+  const upcoming = startsAt > now ? slot : null;
+  const awaitingResults = plan?.case_status === 'completed' && plan.attended_slot_at && !plan.result_ids?.length;
   // Past visits: one per day and place, from the results the doctors entered.
   const past = Object.values((rec?.records ?? []).reduce<Record<string, NonNullable<Records['records']>[number][]>>((acc, r) => {
     const k = r.taken_at.slice(0, 10) + r.facility.id; (acc[k] = acc[k] || []).push(r); return acc;
@@ -74,6 +84,14 @@ export default function Appointments() {
         </Card>
       ) : empty(T('ما عندك موعد قادم', 'No upcoming visit'), T('احجزي فحصك المبكر بنفسك، أو خلّي رُفيدة ترتّبه لك في مكالمة قصيرة.', 'Book your check-up yourself, or let Rufaida arrange it in a short call.')))}
 
+      {seg === 'past' && awaitingResults && plan.attended_slot_at && (
+        <Card style={{ gap: 8 }}>
+          <Pill text={T('تم الحضور', 'Attendance confirmed')} tone="mint" />
+          <Txt size={18} weight="800">{lang === 'ar' ? plan.screening_ar : plan.screening_en}</Txt>
+          <Txt size={14} color={C.inkSoft}>{when(plan.attended_slot_at, locale, { weekday: 'long', day: 'numeric', month: 'long' })}</Txt>
+          <Txt size={14}>{T('بانتظار نتيجة الفحص', 'Waiting for your screening result')}</Txt>
+        </Card>
+      )}
       {seg === 'past' && (past.length ? past.map((g) => (
         <Pressable key={g[0].id} onPress={() => router.push('/notebook?seg=results')} accessibilityRole="button">
           <Card style={{ gap: 6 }}>
@@ -85,7 +103,7 @@ export default function Appointments() {
             <Row gap={4}><Txt size={13} weight="700" color={C.teal}>{T('شوفي النتائج', 'See results')}</Txt><Icon d={lang === 'ar' ? ICON.chevronLeft : ICON.chevronRight} size={15} color={C.teal} /></Row>
           </Card>
         </Pressable>
-      )) : empty(T('ما عندك مواعيد سابقة', 'No previous visits'), T('بعد فحصك تطلع زيارتك هنا مع نتيجتها وملاحظات الطبيب.', 'After your check-up, the visit shows here with its result and the doctor\'s notes.')))}
+      )) : awaitingResults ? null : empty(T('ما عندك مواعيد سابقة', 'No previous visits'), T('بعد فحصك تطلع زيارتك هنا مع نتيجتها وملاحظات الطبيب.', 'After your check-up, the visit shows here with its result and the doctor\'s notes.')))}
     </ScrollView>
   );
 }

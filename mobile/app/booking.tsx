@@ -34,28 +34,29 @@ const km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
 const BASE: F = { area: 'mine', place: 'any', facility: null, time: 'any', days: 'any', cost: 'any', female: false, wheelchair: false, sort: 'soon' };
 
 export default function Booking() {
-  const { t, rtl, lang, locale, pick } = useT();
+  const { t, lang, locale, pick } = useT();
   const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const insets = useSafeAreaInsets();
   const me = useApp((s) => s.me);
   const [districts, setDistricts] = useState<{ key: string; ar: string; en: string }[]>([]);
   const [facilities, setFacilities] = useState<Facility[]>([]);
   useEffect(() => { api.catalog().then((c) => { setDistricts(c.districts ?? []); setFacilities((c as unknown as { facilities?: Facility[] }).facilities ?? []); }).catch(() => {}); }, []);
-  const [f, setF] = useState<F>(BASE);
+  const [applied, setF] = useState<F | null>(null);
+  const f = useMemo(() => applied ?? { ...BASE, female: me?.gender === 'f' }, [applied, me?.gender]);
   const [draft, setDraft] = useState<F>(BASE);
   const [sheet, setSheet] = useState(false);
-  const [femaleSet, setFemaleSet] = useState(false);
-  // Women see women doctors first; they can switch it off.
-  useEffect(() => { if (me && !femaleSet) { setF((x) => ({ ...x, female: me.gender === 'f' })); setFemaleSet(true); } }, [me, femaleSet]);
   const [slots, setSlots] = useState<Slot[] | null>(null);
-  const [day, setDay] = useState<string | null>(null);
+  const [selectedDay, setDay] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => {
-    setSlots(null);
-    api.slots({ days: 14, district: 'all', private: true }).then((r) => setSlots(r.slots)).catch(() => setSlots([]));
-  }, []);
-  useEffect(() => { load(); }, [load]);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api.slots({ days: 14, district: 'all', private: true })
+      .then(({ slots }) => { if (active) setSlots(slots); })
+      .catch(() => { if (active) setSlots([]); });
+    return () => { active = false; };
+  }, [revision]);
 
   const home = useMemo(() => facilities.find((x) => x.kind === 'phc' && x.district === me?.district), [facilities, me?.district]);
   const match = useCallback((s: Slot, x: F) => {
@@ -89,7 +90,7 @@ export default function Booking() {
     filtered.forEach((s) => m.set(dayKey(s), (m.get(dayKey(s)) ?? 0) + 1));
     return Array.from(m.entries());
   }, [filtered]);
-  useEffect(() => { if (days.length && (!day || !days.some(([d]) => d === day))) setDay(days[0][0]); }, [days, day]);
+  const day = days.some(([d]) => d === selectedDay) ? selectedDay : days[0]?.[0] ?? null;
   const shown = useMemo(() => {
     const list = filtered.filter((s) => dayKey(s) === day);
     if (f.sort === 'cheap') return [...list].sort((a, b) => (a.cost?.you_pay ?? 0) - (b.cost?.you_pay ?? 0) || a.iso.localeCompare(b.iso));
@@ -125,7 +126,8 @@ export default function Booking() {
           router.replace('/plan');
         } catch (e) {
           Alert.alert(t('bookThis'), e instanceof ApiError && e.status === 409 ? t('slotTaken') : t('offline'));
-          load();
+          setSlots(null);
+          setRevision((current) => current + 1);
         } finally { setBusy(false); }
       } },
     ]);

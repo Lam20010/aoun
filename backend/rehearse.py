@@ -1,5 +1,7 @@
 """Run both judging scenarios through the real HTTP handlers in a fresh, disposable database."""
+import argparse
 import logging
+from contextlib import nullcontext
 import secrets
 import tempfile
 from unittest.mock import patch
@@ -9,6 +11,7 @@ from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 from app.config import Settings
+from app.coordination import dialogue
 from app.main import create_app
 from app.security import hash_token
 
@@ -79,7 +82,9 @@ def rehearse_impact(settings):
         db.close()
 
 
-def run():
+def run(*, live_model=False):
+    if live_model and not dialogue.configured():
+        raise SystemExit("--live-model requires ANTHROPIC_API_KEY and AOUN_REASONING_MODEL in the environment.")
     logging.disable(logging.INFO)
     with tempfile.TemporaryDirectory(prefix="aoun-rehearsal-") as folder:
         settings = Settings(tool_key=secrets.token_hex(), admin_key=secrets.token_hex(), webhook_secret=secrets.token_hex(),
@@ -122,12 +127,15 @@ def run():
             print(f"MOH approved {allocation['kind']} | {allocation['window']} for {allocation['days']} days")
             request("PUT", "/v2/patient/intelligence-permissions", patient,
                     allow_history=False, allow_learning=True, allow_model=True)
-            with patch.dict("os.environ", {"ANTHROPIC_API_KEY": ""}):
+            model_environment = nullcontext() if live_model else patch.dict("os.environ", {"ANTHROPIC_API_KEY": ""})
+            with model_environment:
                 info = request("POST", "/v2/patient/referrals/C1042/turn", patient,
-                               utterance="أقدر بعد الدوام وأحتاج توصيل", allow_model_processing=True,
+                               utterance="أبي موعد مسائي بعد الدوام وأحتاج توصيل", allow_model_processing=True,
                                remember_preferences=True)
-            assert info["reasoning_source"] == "offline_demo" and info["action"] == "search_slots"
-            print("Rufaydah | offline Arabic scheduling turn → evening offer with a ride")
+            expected = "anthropic" if live_model else "offline_demo"
+            assert info["reasoning_source"] == expected and info["action"] == "search_slots"
+            assert info["requested"]["ride"] and info["requested"]["evening"] and info["options"]
+            print(f"Rufaydah | {expected} Arabic scheduling turn → evening offer with a ride")
             first = info["options"][0]
             confirm_path = "/v2/patient/confirm"
             booking = request("POST", confirm_path, patient, offer_id=first["offer_id"], accepted=True)
@@ -160,4 +168,6 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live-model", action="store_true", help="Send one synthetic Arabic scheduling request to the configured model.")
+    run(live_model=parser.parse_args().live_model)

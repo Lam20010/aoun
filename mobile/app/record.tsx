@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Screen } from '../src/ui/Screen';
 import { Icon, ICON } from '../src/ui/Icon';
@@ -17,7 +17,7 @@ type F = 'all' | 'aoun' | 'hospital' | 'clinic' | 'lab';
  * Only a doctor they book with can open it, and every opening shows here.
  */
 export default function RecordScreen() {
-  const { t, lang, locale, pick } = useT();
+  const { t, locale, pick } = useT();
   const [rec, setRec] = useState<Records | null>(null);
   const [f, setF] = useState<F>('all');
 

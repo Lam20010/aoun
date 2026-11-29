@@ -381,7 +381,7 @@ const icon = (n) => `<svg class="ico"><use href="#i-${n}"/></svg>`;
 const avatar = (alias, i) => { const [b,f] = AVC[i % AVC.length]; return `<span class="av" style="background:${b};color:${f}">${esc(String(alias).split('#').pop().slice(0,2))}</span>`; };
 
 let token = ss.get('aoun_dr');
-let CAT = null, ME = null, CFG = null, current = null, tab = 'record', D = null, NOTI = [], ORIG = {};
+let CAT = null, ME = null, CFG = null, current = null, currentBooking = null, tab = 'record', D = null, NOTI = [], ORIG = {};
 
 function applyLang(){
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
@@ -485,21 +485,32 @@ function drawShell(){
   $('navMsgs').textContent = msgs; $('navMsgs').classList.toggle('hide', !msgs);
   $('apptCount').textContent = A.length ? t('countAppts',{n:A.length}) : '';
   $('appts').innerHTML = A.length ? A.map((a,i)=>`
-    <button class="appt ${current===a.patient?'on':''}" data-p="${a.patient}">
+    <button class="appt ${currentBooking===a.booking_id?'on':''}" data-p="${a.patient}" data-booking="${esc(a.booking_id)}">
       <span class="who">${avatar(a.alias,i)}<span style="min-width:0"><div class="t">${esc(al(a.alias))}</div>
         <div class="s">${LANG[a.language]||a.language}${a.messages?' · '+icon('chat').replace('class="ico"','class="ico" style="width:12px;height:12px;vertical-align:-2px"')+' '+a.messages:''}</div></span></span>
       <span class="scr">${esc(pk(a,'screening'))}<small class="cst ${a.cost&&!a.cost.free?'paid':''}">${a.cost?(a.cost.free?t('freeSehhaty'):t('privatePaid',{n:a.cost.price})):''}</small></span>
       <span class="tm num">${tm(a.start)}<small>${dy(a.start)}</small></span>
       <span class="st"><span class="pill ${a.status==='attended'?'gray':''}">${a.status==='attended'?t('attended'):t('booked')}</span></span>
     </button>`).join('') : `<div class="empty">${t('noAppts')}</div>`;
-  document.querySelectorAll('.appt').forEach(b=>b.onclick=()=>open(b.dataset.p));
+  document.querySelectorAll('.appt').forEach(b=>b.onclick=()=>open(b.dataset.p, false, null, b.dataset.booking));
 }
 
-async function open(pid, keepTab, toTab){
+async function open(pid, keepTab, toTab, bookingId){
+  const visits = ME.appointments.filter(a=>a.patient===pid);
+  const previousBooking = currentBooking;
+  currentBooking = bookingId || (keepTab && current===pid && visits.find(a=>a.booking_id===currentBooking)?.booking_id)
+    || (visits.find(a=>a.status==='confirmed') || visits[0])?.booking_id || null;
+  if (current !== pid || currentBooking !== previousBooking) {
+    D = null;
+    $('work').replaceChildren();
+    $('pcard').replaceChildren();
+  }
   current = pid; if(!keepTab) tab = toTab || 'record';
-  document.querySelectorAll('.appt').forEach(b=>b.classList.toggle('on', b.dataset.p===pid));
-  D = await api('/patients/'+pid+'?lang='+lang);
-  render(D);
+  document.querySelectorAll('.appt').forEach(b=>b.classList.toggle('on', b.dataset.booking===currentBooking));
+  const visit = currentBooking;
+  const data = await api('/patients/'+pid+'?lang='+lang);
+  if (current !== pid || currentBooking !== visit) return;
+  D = data; render(D);
   if (toTab) $('work').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -575,11 +586,13 @@ function paneResult(d){
   const draw = () => { const s = CAT.screenings.find(x=>x.key===$('scr').value);
     $('tests').innerHTML = `<div class="grid2">${s.tests.map(x=>`<div><label>${esc(lang==='en'?x.en:x.ar)} ${x.unit?'('+esc(x.unit)+')':''}${x.low!=null&&x.high!=null?' · '+t('normalRange',{a:x.low,b:x.high}):''}</label>
       <input data-k="${x.key}" ${x.unit?'inputmode="decimal"':''} placeholder="${x.unit?'':esc(t('qualPh'))}"></div>`).join('')}</div>`; };
+  const visit = ME.appointments.find(a => a.booking_id === currentBooking);
+  if (visit && CAT.screenings.some(s => s.key === visit.screening)) $('scr').value = visit.screening;
   $('scr').onchange = draw; draw();
   $('saveRes').onclick = async () => {
     const values = [...document.querySelectorAll('[data-k]')].filter(i=>i.value.trim()).map(i=>({test_key:i.dataset.k, value:i.value.trim()}));
     if(!values.length) return toast(t('eValue'));
-    await api(`/patients/${current}/results`,{method:'POST',body:JSON.stringify({screening:$('scr').value, values, summary:$('sum').value.trim()})});
+    await api(`/patients/${current}/results`,{method:'POST',body:JSON.stringify({booking_id:currentBooking, screening:$('scr').value, values, summary:$('sum').value.trim()})});
     toast(t('tSaved')); tab='record'; start();
   };
   $('refGen').onclick = async()=>{ await api(`/patients/${current}/referral`,{method:'POST',body:JSON.stringify({kind:'genetic_counselling'})}); toast(t('tRef')); };
