@@ -22,9 +22,9 @@ export default function MyFile() {
   useReadable([T('ملفي', 'My file'), name]);
 
   const tiles = [
-    { k: 'record', title: t('record'), icon: ICON.file, bg: '#E5F3FC', ink: C.teal, to: '/record' },
-    { k: 'meds', title: t('meds'), icon: ICON.pill, bg: '#FFF3DC', ink: '#7A4E00', to: '/meds' },
-    { k: 'notebook', title: T('فحوصاتي ونتائجي', 'Tests & results'), icon: ICON.chart, bg: '#E9E9F7', ink: '#3E3E8F', to: '/notebook' },
+    { k: 'record', title: t('record'), icon: ICON.file, bg: '#0F2638', ink: C.teal, to: '/record' },
+    { k: 'meds', title: t('meds'), icon: ICON.pill, bg: '#372C15', ink: '#FFCB70', to: '/meds' },
+    { k: 'notebook', title: T('فحوصاتي ونتائجي', 'Tests & results'), icon: ICON.chart, bg: '#151537', ink: '#9B9BD4', to: '/notebook' },
   ];
   const rows = [
     { k: 'messages', title: t('messages'), icon: ICON.chat, to: '/messages' },
@@ -76,7 +76,7 @@ export default function MyFile() {
         {rows.map((x, i) => (
           <Pressable key={x.k} onPress={() => router.push(x.to as never)} accessibilityRole="button" style={[s.row, i < rows.length - 1 && s.rowLine]}>
             <Row gap={12}>
-              <Circle size={40} bg="#E5F3FC"><Icon d={x.icon} size={18} color={C.teal} /></Circle>
+              <Circle size={40} bg="#0F2638"><Icon d={x.icon} size={18} color={C.teal} /></Circle>
               <Txt size={16} weight="600" style={{ flex: 1 }}>{x.title}</Txt>
               <Icon d={go} size={18} color={C.muted} />
             </Row>

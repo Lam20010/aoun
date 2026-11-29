@@ -100,7 +100,7 @@ export default function Call() {
           <Row style={s.bottom}>
             <Pressable onPress={() => setTyping(true)} accessibilityRole="button"><Row gap={6}><Icon d={ICON.keyboard} color={C.white} size={18} /><Txt size={15} weight="600" color={C.white}>{t('typeReply')}</Txt></Row></Pressable>
             <Pressable onPress={() => session.setMuted(!session.muted)} accessibilityRole="button" accessibilityLabel={t('mute')}>
-              <Circle size={52} bg={session.muted ? C.white : 'rgba(255,255,255,.16)'}><Icon d={session.muted ? ICON.micOff : ICON.mic} color={session.muted ? C.ink : C.white} size={22} /></Circle>
+              <Circle size={52} bg={session.muted ? C.white : 'rgba(255,255,255,.16)'}><Icon d={session.muted ? ICON.micOff : ICON.mic} color={session.muted ? '#0E2E45' : C.white} size={22} /></Circle>
             </Pressable>
             <Pressable onPress={hang} accessibilityRole="button" accessibilityLabel={t('end')}>
               <Circle size={52} bg={C.red}><View style={{ transform: [{ rotate: '135deg' }] }}><Icon d={ICON.phone} color={C.white} size={22} /></View></Circle>
@@ -118,7 +118,7 @@ const s = StyleSheet.create({
   avatar: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: 'rgba(255,255,255,.6)' },
   dots: { width: 18, height: 4, borderRadius: 2, backgroundColor: C.mint },
   bubble: { backgroundColor: 'rgba(255,255,255,.16)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '85%' },
-  planCard: { backgroundColor: C.white, borderRadius: 22, padding: 18, gap: 8 },
+  planCard: { backgroundColor: C.card, borderRadius: 22, padding: 18, gap: 8 },
   bottom: { justifyContent: 'space-between', paddingHorizontal: 26, paddingTop: 10 },
   inputRow: { paddingHorizontal: 16, paddingTop: 8 },
   input: { flex: 1, height: 46, borderRadius: 23, paddingHorizontal: 16, color: C.white, backgroundColor: 'rgba(255,255,255,.14)', fontSize: 16 },

@@ -39,7 +39,7 @@ export default function AvatarScreen() {
         {list.map((o) => { const on = cur[key] === o[0];
           return (
             <Pressable key={o[0]} onPress={() => put({ [key]: o[0] })} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              style={{ borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? C.tealMid : C.white, borderWidth: 1.5, borderColor: on ? C.tealMid : '#CEE0E8' }}>
+              style={{ borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: on ? C.tealMid : C.card, borderWidth: 1.5, borderColor: on ? C.tealMid : '#CEE0E8' }}>
               <Txt size={13} weight="700" color={on ? C.dark : C.ink}>{lbl(o)}</Txt>
             </Pressable>
           ); })}

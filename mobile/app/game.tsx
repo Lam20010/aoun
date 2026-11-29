@@ -8,7 +8,7 @@ import * as Speech from 'expo-speech';
 import Svg, { Circle as SC, Ellipse, G, Line, Path, Polygon, Rect, Text as ST } from 'react-native-svg';
 import { Icon, ICON } from '../src/ui/Icon';
 import { Avatar } from '../src/ui/Avatar';
-import { Row, Txt } from '../src/ui/kit';
+import { InkContext, Row, Txt } from '../src/ui/kit';
 import { C } from '../src/theme';
 import { langInfo, useT } from '../src/i18n';
 import { useApp } from '../src/store';
@@ -196,6 +196,7 @@ export default function GameScreen() {
   const pct = (v: number) => (v * k);
 
   return (
+    <InkContext.Provider value="#0E2E45">
     <View style={{ flex: 1 }} onLayout={(e: LayoutChangeEvent) => { const w = e.nativeEvent.layout.width; if (w && Math.abs(w - width) > 1) setWidth(w); }}>
       <LinearGradient colors={['#59C2F9', '#D6EEFC', '#F6F0C4', '#EADFAE']} locations={[0, 0.3, 0.52, 1]} style={StyleSheet.absoluteFill} />
       <Svg width={width} height={H * k} viewBox={`0 0 ${W} ${H}`} style={{ position: 'absolute', top: 0, left: 0 }}>
@@ -233,9 +234,9 @@ export default function GameScreen() {
       <View style={[s.top, { top: insets.top + 8 }]}>
         <Row gap={8}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} style={s.round} accessibilityRole="button" accessibilityLabel={T('رجوع', 'Back')}>
-            <Icon d={L === 'ar' ? ICON.chevronRight : ICON.chevronLeft} size={20} width={2.4} />
+            <Icon d={L === 'ar' ? ICON.chevronRight : ICON.chevronLeft} size={20} width={2.4} color="#0E2E45" />
           </Pressable>
-          <Row gap={6} style={s.chip}><Icon d={ICON.game} size={18} color={C.teal} /><Txt size={17} weight="800" color="#1E86C4">{calm ? T('وضع التشتيت', 'Calm mode') : T('حيّ عون', 'Aoun district')}</Txt></Row>
+          <Row gap={6} style={s.chip}><Icon d={ICON.game} size={18} color={'#1574AD'} /><Txt size={17} weight="800" color="#1E86C4">{calm ? T('وضع التشتيت', 'Calm mode') : T('حيّ عون', 'Aoun district')}</Txt></Row>
           <View style={{ flex: 1 }} />
           <Row gap={6} style={s.chipS}><Coin /><Txt size={15} weight="800">{g.pts.toLocaleString('en-US')}</Txt></Row>
           <View style={s.chipS}><Txt size={13} weight="800">{T('المستوى ', 'Level ') + lvl}</Txt></View>
@@ -247,12 +248,12 @@ export default function GameScreen() {
         {calm && !cheer && (
           <View style={{ marginTop: 10, gap: 4 }}>
             <View style={s.track}><View style={[s.fill, { width: `${Math.min(100, calmT / CALM_SECONDS * 100)}%` }]} /></View>
-            <Txt size={12} weight="700" color={C.inkSoft} center>{T('وضع التشتيت · ركّزي مع جارك، لحظات وتخلص', 'Calm mode · focus on your neighbour, it will be over soon')}</Txt>
+            <Txt size={12} weight="700" color={'#4A5A66'} center>{T('وضع التشتيت · ركّزي مع جارك، لحظات وتخلص', 'Calm mode · focus on your neighbour, it will be over soon')}</Txt>
           </View>
         )}
         {!calm && (
           <Pressable onPress={() => setTasksOpen((o) => !o)} style={[s.chipS, { alignSelf: 'flex-start', marginTop: 10 }]}>
-            <Row gap={6}><Icon d={ICON.calendar} size={16} /><Txt size={13} weight="700">{T('مهام اليوم', 'Today\'s tasks')} · {dl.filter((d) => d.v >= d.max).length}/{dl.length}</Txt></Row>
+            <Row gap={6}><Icon d={ICON.calendar} size={16} color="#0E2E45" /><Txt size={13} weight="700">{T('مهام اليوم', 'Today\'s tasks')} · {dl.filter((d) => d.v >= d.max).length}/{dl.length}</Txt></Row>
           </Pressable>
         )}
         {!calm && tasksOpen && (
@@ -263,7 +264,7 @@ export default function GameScreen() {
                   <Row gap={8} style={{ paddingVertical: 6 }}>
                     <View style={{ flex: 1 }}><Txt size={13} weight="700">{tx(d.t)}</Txt>
                       <View style={[s.track, { height: 6, marginTop: 4 }]}><View style={[s.fill, { width: `${d.v / d.max * 100}%` }]} /></View></View>
-                    <Txt size={12} color={C.muted}>{d.v}/{d.max}</Txt>
+                    <Txt size={12} color={'#7D8B96'}>{d.v}/{d.max}</Txt>
                     <View style={[s.reward, { backgroundColor: cl ? '#EEF2D2' : full ? '#E2D36B' : '#F6F0C4' }]}><Txt size={12} weight="800">{cl ? '✓' : '+' + d.rw}</Txt></View>
                   </Row>
                 </Pressable>
@@ -287,7 +288,7 @@ export default function GameScreen() {
           <Row gap={4} style={s.tabs}>
             {([['hood', T('الحي', 'District'), ICON.home], ['shop', T('المتجر', 'Shop'), 'M4 9l1-5h14l1 5M4 9h16v11H4z'], ['acts', T('أنشطة', 'Activities'), ICON.game], ['store', T('المخزن', 'Store'), 'M3 8l9-5 9 5v10l-9 5-9-5zM3 8l9 5 9-5M12 13v10']] as const).map(([key, label, d]) => (
               <Pressable key={key} onPress={() => setTab(key)} style={[s.tab, tab === key && { backgroundColor: C.mint }]}>
-                <Icon d={d} size={18} /><Txt size={11} weight="700" center>{label}</Txt>
+                <Icon d={d} size={18} color="#0E2E45" /><Txt size={11} weight="700" center>{label}</Txt>
               </Pressable>
             ))}
           </Row>
@@ -298,8 +299,8 @@ export default function GameScreen() {
       {N && (
         <View style={[s.sheet, { paddingBottom: insets.bottom + 14 }]}>
           <Row gap={10}><View style={[s.npcI, { width: 36, height: 36, borderRadius: 18, backgroundColor: N.c }]}><Txt size={15} weight="800" center>{N.i}</Txt></View>
-            <View style={{ flex: 1 }}><Txt size={16} weight="800">{tx(N.name)}</Txt><Txt size={13} color={C.inkSoft}>«{tx(N.ask)}»</Txt></View></Row>
-          {!won && <Txt size={13} weight="700" color={C.teal}>{tx(N.how)}</Txt>}
+            <View style={{ flex: 1 }}><Txt size={16} weight="800">{tx(N.name)}</Txt><Txt size={13} color={'#4A5A66'}>«{tx(N.ask)}»</Txt></View></Row>
+          {!won && <Txt size={13} weight="700" color={'#1574AD'}>{tx(N.how)}</Txt>}
           <View style={s.area}>
             {N.type === 'drag' && !won && (
               <>
@@ -308,7 +309,7 @@ export default function GameScreen() {
                   <Path d="M9 76 C 30 76, 40 50, 60 45 S 85 30, 91 24" stroke="#E2D36B" strokeWidth={1.2} fill="none" strokeDasharray="3 3" />
                 </Svg>
                 <Pressable onPress={() => { setTok({ x: 91, y: 24 }); setTimeout(winTask, 300); }} accessibilityRole="button" accessibilityLabel={N.goal ? tx(N.goal) : ''}
-                  style={[s.goal, { left: '91%', top: '24%' }]}><Icon d={ICON.plus} size={18} color={C.teal} /><Txt size={10} weight="800">{N.goal ? tx(N.goal) : ''}</Txt></Pressable>
+                  style={[s.goal, { left: '91%', top: '24%' }]}><Icon d={ICON.plus} size={18} color={'#1574AD'} /><Txt size={10} weight="800">{N.goal ? tx(N.goal) : ''}</Txt></Pressable>
                 <Drag x={tok.x} y={tok.y} onMove={(x, y) => setTok({ x, y })} onDrop={(x, y) => { if (Math.hypot(x - 91, y - 24) < 13) winTask(); }}>
                   <View style={[s.npcI, { width: 48, height: 48, borderRadius: 24, backgroundColor: N.c, borderWidth: 3, borderColor: '#FFF' }]}><Txt size={18} weight="800" center>{N.i}</Txt></View>
                 </Drag>
@@ -325,7 +326,7 @@ export default function GameScreen() {
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
                 <Txt size={15} weight="700" center>{N.phrase ? tx(N.phrase) : ''}</Txt>
                 <Pressable onPress={winTask} style={[s.round, { width: 64, height: 64, borderRadius: 32, backgroundColor: C.mint }]} accessibilityLabel={T('قلتها', 'I said it')}><Icon d={ICON.mic} size={26} /></Pressable>
-                <Txt size={12} color={C.muted}>{T('اضغطي بعد ما تقولينها', 'Tap after you say it')}</Txt>
+                <Txt size={12} color={'#7D8B96'}>{T('اضغطي بعد ما تقولينها', 'Tap after you say it')}</Txt>
               </View>
             )}
             {won && <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 }}><Txt size={18} weight="800" center>{tx(N.thanks)}</Txt><Row gap={4}><Coin /><Txt size={15} weight="800">+{N.gain}</Txt></Row></View>}
@@ -338,8 +339,8 @@ export default function GameScreen() {
       {act && A && (
         <View style={[s.sheet, { paddingBottom: insets.bottom + 14 }]}>
           <Row style={{ justifyContent: 'space-between' }}><Txt size={16} weight="800">{tx(A.t)}</Txt>
-            <Txt size={14} weight="800" color={C.teal}>{(A.type === 'move' ? act.placed.filter(Boolean).length : act.hit.length) + '/' + A.need}</Txt></Row>
-          {!act.won && <Txt size={13} color={C.inkSoft}>{tx(A.how)}</Txt>}
+            <Txt size={14} weight="800" color={'#1574AD'}>{(A.type === 'move' ? act.placed.filter(Boolean).length : act.hit.length) + '/' + A.need}</Txt></Row>
+          {!act.won && <Txt size={13} color={'#4A5A66'}>{tx(A.how)}</Txt>}
           <View style={[s.area, { backgroundColor: A.type === 'tap' ? '#DDE6A8' : '#EFE7CC', overflow: 'hidden' }]}>
             {A.type === 'fall' && !act.won && Array.from({ length: 12 }, (_, i) => (
               <Falling key={i} x={`${8 + ((i * 37) % 84)}%`} delay={(i * 550) % 5000} dur={3600 + (i % 4) * 700} gone={act.hit.includes(i)}
@@ -387,6 +388,7 @@ export default function GameScreen() {
         </View>
       )}
     </View>
+    </InkContext.Provider>
   );
 }
 
@@ -398,7 +400,7 @@ const s = StyleSheet.create({
   face: { width: 62, height: 62, borderRadius: 31, borderWidth: 3, borderColor: '#FFFFFF', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF' },
   bubble: { flex: 1, backgroundColor: 'rgba(255,255,255,.95)', borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12 },
   track: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.7)', overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: C.tealMid, borderRadius: 4 },
+  fill: { height: '100%', backgroundColor: '#3BA6E0', borderRadius: 4 },
   tasks: { backgroundColor: 'rgba(255,255,255,.97)', borderRadius: 18, padding: 12, marginTop: 8 },
   reward: { borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4, minWidth: 46, alignItems: 'center' },
   plot: { position: 'absolute', width: 40, height: 40, borderRadius: 20, borderWidth: 3, borderColor: '#FFF', alignItems: 'center', justifyContent: 'center', elevation: 3, shadowColor: '#002336', shadowOpacity: 0.25, shadowRadius: 6 },
@@ -413,7 +415,7 @@ const s = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 16, gap: 2 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 16, gap: 10, elevation: 10, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 16 },
   area: { height: 300, borderRadius: 20, backgroundColor: '#DDE6A8', overflow: 'hidden' },
-  goal: { position: 'absolute', width: 56, height: 56, marginLeft: -28, marginTop: -28, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: C.teal, backgroundColor: 'rgba(255,255,255,.7)', alignItems: 'center', justifyContent: 'center' },
+  goal: { position: 'absolute', width: 56, height: 56, marginLeft: -28, marginTop: -28, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: '#1574AD', backgroundColor: 'rgba(255,255,255,.7)', alignItems: 'center', justifyContent: 'center' },
   hole: { position: 'absolute', width: 64, height: 40, marginLeft: -32, marginTop: -20, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   target: { position: 'absolute', transform: [{ translateX: -52 }, { translateY: -48 }], borderWidth: 2, borderColor: '#FFF', backgroundColor: 'rgba(255,255,255,.15)', alignItems: 'center', justifyContent: 'center' },
   btn: { borderRadius: 999, paddingVertical: 13 },

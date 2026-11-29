@@ -48,7 +48,7 @@ export default function Wellbeing() {
       <View style={s.pad}>
         <Card style={{ gap: 12 }} onPress={() => router.push('/walk')}>
           <Row gap={12}>
-            <Circle size={52} bg="#E5F3FC"><Icon d={ICON.walk} size={24} color={C.teal} /></Circle>
+            <Circle size={52} bg="#0F2638"><Icon d={ICON.walk} size={24} color={C.teal} /></Circle>
             <View style={{ flex: 1 }}>
               <Txt size={24} weight="800">{T(`${week} دقيقة`, `${week} min`)}</Txt>
               <Txt size={13} color={C.inkSoft}>{left ? T(`باقي ${left} دقيقة لهدف الأسبوع`, `${left} min to this week's goal`) : T('حققتي هدف الأسبوع 👏', 'Weekly goal reached 👏')}</Txt>
@@ -57,9 +57,9 @@ export default function Wellbeing() {
           </Row>
           <View style={s.track}><View style={[s.fill, { width: `${Math.min(100, (week / goal) * 100)}%`, alignSelf: rtl ? 'flex-end' : 'flex-start' }]} /></View>
           <Row style={{ justifyContent: 'space-between' }}>
-            {[[T('اليوم', 'Today'), T(`${walks?.today_minutes ?? 0} د`, `${walks?.today_minutes ?? 0} min`), ICON.clock, '#FFF3DC', '#7A4E00'],
-              [T('الهدف', 'Goal'), T(`${goal} د/أسبوع`, `${goal} min/wk`), ICON.check, '#E5F3FC', C.teal],
-              [T('ممشى الحي', 'Walkway'), T('قريب منك', 'Near you'), ICON.pin, '#E9E9F7', '#3E3E8F']].map(([k, v, ic, bg, ink]) => (
+            {[[T('اليوم', 'Today'), T(`${walks?.today_minutes ?? 0} د`, `${walks?.today_minutes ?? 0} min`), ICON.clock, '#372C15', '#FFCB70'],
+              [T('الهدف', 'Goal'), T(`${goal} د/أسبوع`, `${goal} min/wk`), ICON.check, '#0F2638', C.teal],
+              [T('ممشى الحي', 'Walkway'), T('قريب منك', 'Near you'), ICON.pin, '#151537', '#9B9BD4']].map(([k, v, ic, bg, ink]) => (
               <Row key={k} gap={8}><Circle size={34} bg={bg}><Icon d={ic} size={16} color={ink} /></Circle><View><Txt size={12} weight="700" color={ink}>{k}</Txt><Txt size={13}>{v}</Txt></View></Row>
             ))}
           </Row>
@@ -83,8 +83,8 @@ export default function Wellbeing() {
 
       {/* corners */}
       <Row gap={12} style={s.pad}>
-        {[{ k: 'game', title: t('game'), sub: T(`${pts} عملة`, `${pts} coins`), icon: ICON.game, bg: '#E1EBF3', to: '/game' },
-          { k: 'needle', title: t('needle'), sub: t('needleSub'), icon: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', bg: '#FFF3DC', to: '/game?mode=calm' }].map((x) => (
+        {[{ k: 'game', title: t('game'), sub: T(`${pts} عملة`, `${pts} coins`), icon: ICON.game, bg: '#162837', to: '/game' },
+          { k: 'needle', title: t('needle'), sub: t('needleSub'), icon: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', bg: '#372C15', to: '/game?mode=calm' }].map((x) => (
           <Pressable key={x.k} style={{ flex: 1 }} onPress={() => router.push(x.to as never)} accessibilityRole="button">
           <Card style={[s.corner, { backgroundColor: x.bg }]}>
             <Circle size={40}><Icon d={x.icon} size={19} /></Circle>
@@ -122,5 +122,5 @@ const s = StyleSheet.create({
   fill: { height: '100%', backgroundColor: C.teal, borderRadius: 4 },
   camp: { borderRadius: 22, padding: 18, gap: 8 },
   corner: { minHeight: 130 },
-  tipIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.85)', alignItems: 'center', justifyContent: 'center' },
+  tipIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.28)', alignItems: 'center', justifyContent: 'center' },
 });

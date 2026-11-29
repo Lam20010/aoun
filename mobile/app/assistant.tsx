@@ -54,7 +54,7 @@ export default function Assistant() {
       <Row gap={8} style={{ paddingHorizontal: 20, marginTop: 12 }}>
         <Pressable onPress={send} accessibilityRole="button" accessibilityLabel={T('إرسال', 'Send')}><Circle size={44} bg={C.tealMid}><Icon d={rtl ? ICON.arrowLeft : 'M5 12h14M13 6l6 6-6 6'} color={C.white} /></Circle></Pressable>
         <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={send} placeholder={T('اكتبي لها…', 'Type here…')} placeholderTextColor={C.muted}
-          style={{ flex: 1, height: 46, borderRadius: 23, backgroundColor: C.white, paddingHorizontal: 16, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }} />
+          style={{ flex: 1, height: 46, borderRadius: 23, backgroundColor: C.card, paddingHorizontal: 16, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }} />
       </Row>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}>
         {rows.map(([label, d, on], i) => (

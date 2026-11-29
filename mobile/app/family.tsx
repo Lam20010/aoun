@@ -80,8 +80,8 @@ export default function Family() {
         ))}
       </Card>
 
-      <Card style={{ gap: 10, backgroundColor: '#FFF6F0' }}>
-        <Row gap={8}><Icon d={ICON.alert} color="#C2410C" /><Txt size={16} weight="800" style={{ flex: 1 }}>{t('warningSigns')}</Txt></Row>
+      <Card style={{ gap: 10, backgroundColor: '#372315' }}>
+        <Row gap={8}><Icon d={ICON.alert} color="#F79D79" /><Txt size={16} weight="800" style={{ flex: 1 }}>{t('warningSigns')}</Txt></Row>
         {(cat?.symptoms ?? []).map((s) => (
           <View key={s.key} style={{ gap: 4 }}>
             <Txt size={14}>{name(s)}</Txt>

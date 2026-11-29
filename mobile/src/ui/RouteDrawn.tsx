@@ -13,10 +13,10 @@ export function RouteDrawn({ points, height = 240, title, color = C.tealMid, des
   const d = points.map((p, i) => (i ? 'L' : 'M') + X(p[1]).toFixed(1) + ' ' + Y(p[0]).toFixed(1)).join(' ');
   const a = points[0], b = points[points.length - 1];
   return (
-    <View style={{ height, borderRadius: 22, overflow: 'hidden', backgroundColor: '#E8F1EC' }}>
+    <View style={{ height, borderRadius: 22, overflow: 'hidden', backgroundColor: '#1D3025' }}>
       <Svg width="100%" height={height} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
-        <Rect x="0" y="0" width={W} height={H} fill="#E8F1EC" />
-        <Rect x="250" y="20" width="70" height="56" rx="10" fill="#CFE6C8" /><Rect x="24" y="150" width="70" height="40" rx="8" fill="#DCE9F5" />
+        <Rect x="0" y="0" width={W} height={H} fill="#1D3025" />
+        <Rect x="250" y="20" width="70" height="56" rx="10" fill="#1F3518" /><Rect x="24" y="150" width="70" height="40" rx="8" fill="#152737" />
         <Path d="M0 60 H340 M0 170 H340 M110 0 V240 M240 0 V240" stroke="#FFFFFF" strokeWidth="12" />
         <Path d={d} stroke="#FFFFFF" strokeWidth="9" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <Path d={d} stroke={color} strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round" />

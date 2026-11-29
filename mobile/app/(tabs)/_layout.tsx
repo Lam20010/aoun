@@ -24,7 +24,7 @@ function Bar({ state, navigateToTab }: BottomTabBarProps) {
   const tabs = rtl ? [...TABS].reverse() : TABS;
   return (
     <View style={s.wrap} pointerEvents="box-none">
-      <LinearGradient pointerEvents="none" colors={['rgba(243,248,251,0)', C.bg]} style={s.fade} />
+      <LinearGradient pointerEvents="none" colors={['rgba(22,22,22,0)', C.bg]} style={s.fade} />
       {current !== 'home' && <View style={{ marginBottom: 10 }}><AssistantBar /></View>}
       <View style={[s.bar, { paddingBottom: insets.bottom + 6 }]}>
         {tabs.map((tab) => {
@@ -32,8 +32,10 @@ function Bar({ state, navigateToTab }: BottomTabBarProps) {
           const on = current === tab.name || !!tab.also?.includes(current ?? '');
           return (
             <Pressable key={tab.name} onPress={() => route && navigateToTab(route.key)} style={s.item} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-              <View style={[s.icon, on && { backgroundColor: C.mintSoft }]}><Icon d={tab.icon} color={on ? C.teal : C.inkSoft} size={22} /></View>
-              <Txt size={12} weight={on ? '800' : '600'} color={on ? C.teal : C.inkSoft}>{lang === 'ar' ? tab.ar : tab.en}</Txt>
+              <View style={[s.inner, on && s.innerOn]}>
+                <Icon d={tab.icon} color={on ? C.teal : C.inkSoft} size={23} />
+                <Txt size={12} weight={on ? '800' : '600'} color={on ? C.teal : C.ink}>{lang === 'ar' ? tab.ar : tab.en}</Txt>
+              </View>
             </Pressable>
           );
         })}
@@ -58,7 +60,9 @@ export default function TabsLayout() {
 const s = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   fade: { position: 'absolute', left: 0, right: 0, top: -24, bottom: 0 },
-  bar: { flexDirection: 'row', backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8, paddingHorizontal: 6 },
-  item: { flex: 1, alignItems: 'center', gap: 3 },
+  bar: { flexDirection: 'row', backgroundColor: '#1C1C1C', paddingTop: 8, paddingHorizontal: 8 },
+  item: { flex: 1, alignItems: 'center' },
+  inner: { alignItems: 'center', gap: 3, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 30, minWidth: 84 },
+  innerOn: { backgroundColor: '#0A0A0A' },
   icon: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

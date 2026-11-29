@@ -30,13 +30,13 @@ import type { DistrictNews, Records, Walks } from '../../src/types';
 type Ev = { id: string; kind: string; start: string; end: string; title_ar: string; title_en: string; place_ar: string; place_en: string;
   lat: number; lon: number; who_ar: string; who_en: string; free: boolean; bookable?: boolean };
 const EV_STYLE: Record<string, [string, string, string]> = {
-  mammo_truck: ['#FCE8EE', '#A33A5C', 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4'],
-  bp_check: ['#FFF6E0', '#7A4E00', 'M3 12h4l2-5 4 10 2-5h6'],
-  group_walk: ['#FFF3DC', '#7A4E00', 'M13 4a1.5 1.5 0 1 0 0-.01M9 21l2-6 3 3v3M7 12l3-3 3 2 3 1'],
-  vaccine: ['#E5F3FC', '#1574AD', 'M18 2l4 4M17 7l3-3M19 9L9 19l-4 1 1-4L16 6zM12 10l2 2'],
-  talk: ['#E1EBF3', '#3D6D94', 'M7 8h10M7 12h6M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'],
-  mobile_clinic: ['#E5F3FC', '#1574AD', 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4'],
-  evening_hours: ['#E9E9F7', '#3E3E8F', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'],
+  mammo_truck: ['#37151F', '#DA96AC', 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4'],
+  bp_check: ['#372D15', '#FFCB70', 'M3 12h4l2-5 4 10 2-5h6'],
+  group_walk: ['#372C15', '#FFCB70', 'M13 4a1.5 1.5 0 1 0 0-.01M9 21l2-6 3 3v3M7 12l3-3 3 2 3 1'],
+  vaccine: ['#0F2638', '#1574AD', 'M18 2l4 4M17 7l3-3M19 9L9 19l-4 1 1-4L16 6zM12 10l2 2'],
+  talk: ['#162837', '#9ABBD5', 'M7 8h10M7 12h6M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'],
+  mobile_clinic: ['#0F2638', '#1574AD', 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4'],
+  evening_hours: ['#151537', '#9B9BD4', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'],
 };
 
 export default function Home() {
@@ -133,12 +133,19 @@ export default function Home() {
             <Pressable onPress={() => router.push('/assistant')} accessibilityRole="button" accessibilityLabel={t('assistantMenu')} hitSlop={6} style={s.topBtn}><Icon d={'M4 7h16M4 12h12M4 17h16'} size={22} color={C.white} /></Pressable>
             <Pressable onPress={() => router.push('/messages')} accessibilityRole="button" accessibilityLabel={t('messages')} hitSlop={6} style={s.topBtn}><Icon d={ICON.bell} size={21} color={C.white} /></Pressable>
           </Row>
-          <Image source={require('../../assets/aoun-lockup-white.png')} style={{ width: 88, height: 42 }} resizeMode="contain" accessibilityLabel={t('aoun')} />
+          {/* logo next to the name, like the cluster logo in Sehhaty */}
+          <Row gap={8}>
+            <Image source={require('../../assets/aoun-mark-white.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />
+            <View>
+              <Txt size={17} weight="800" color={C.white}>{T('عـون للكشف المبكر', 'Aoun early screening')}</Txt>
+              <Txt size={11} color="#BFE3F8">{T('Aoun · مكمّل لصحتي', 'عون · Sehhaty companion')}</Txt>
+            </View>
+          </Row>
           <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel={t('settings')} hitSlop={6} style={s.topBtn}><Icon d={ICON.sliders} size={20} color={C.white} /></Pressable>
         </Row>
         <View style={{ marginTop: 22, gap: 2 }}>
           <Txt size={30} weight="800" color={C.white}>{t('hello')} {name}</Txt>
-          <Txt size={15} color="#BFE3F8">{me ? T(`عون معك · حي ${me.district_ar}`, `Aoun is with you · ${me.district_en}`) : T('عون معك لفحصك المبكر', 'Aoun is with you for your check-up')}</Txt>
+          <Txt size={15} color="#152B37">{me ? T(`عون معك · حي ${me.district_ar}`, `Aoun is with you · ${me.district_en}`) : T('عون معك لفحصك المبكر', 'Aoun is with you for your check-up')}</Txt>
         </View>
         <HScroll gap={8} pad={0} style={{ marginTop: 16, marginHorizontal: -2 }}>
           {quick.map((q) => (
@@ -151,6 +158,7 @@ export default function Home() {
       </LinearGradient>
 
       <View style={s.body}>
+      <View style={s.handle}><Icon d={'M6 15l6-6 6 6'} size={18} color={C.teal} /></View>
       {/* upcoming appointment */}
       <View style={{ paddingHorizontal: 20, marginTop: 22, marginBottom: 10 }}>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -166,7 +174,7 @@ export default function Home() {
             <>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Txt size={13} weight="700" color={C.teal}>{plan!.confirmed ? '✓ ' + t('confirmed') : T('موعد مقترح', 'Suggested visit')}</Txt>
-                {slot.cost && <View style={[s.tag, { backgroundColor: C.white }]}><Txt size={11} weight="800" color={C.teal}>{slot.cost.free ? T('مجاني · صحتي', 'Free · Sehhaty') : t('youPay', { n: slot.cost.you_pay })}</Txt></View>}
+                {slot.cost && <View style={[s.tag, { backgroundColor: C.card }]}><Txt size={11} weight="800" color={C.teal}>{slot.cost.free ? T('مجاني · صحتي', 'Free · Sehhaty') : t('youPay', { n: slot.cost.you_pay })}</Txt></View>}
               </Row>
               <Txt size={24} weight="800">{when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}</Txt>
               <Txt size={14} color={C.inkSoft}>{when(slot.iso, locale, { day: 'numeric', month: 'long' })} · {lang === 'ar' ? plan!.screening_ar : plan!.screening_en}</Txt>
@@ -242,7 +250,7 @@ export default function Home() {
       {/* 2. what's new in the district */}
       {head(T('جديد في حيّك', 'New in your district'), me ? T(`فعاليات صحية قريبة منك في ${me.district_ar}`, `Health events near you in ${me.district_en}`) : undefined)}
       {challenge && (
-        <Card style={{ marginHorizontal: 20, marginBottom: 10, backgroundColor: '#E5F3FC', gap: 6 }} onPress={() => router.push('/game')}>
+        <Card style={{ marginHorizontal: 20, marginBottom: 10, backgroundColor: '#0F2638', gap: 6 }} onPress={() => router.push('/game')}>
           <Row gap={8}><Icon d={ICON.shield} size={17} color={C.teal} /><Txt size={12} weight="700" color={C.teal}>{T('من وزارة الصحة لحيّك', 'From the Ministry for your district')}</Txt></Row>
           <Row style={{ justifyContent: 'space-between' }}><Txt size={16} weight="800">{pick(challenge as never, 'title')}</Txt><Txt size={14} weight="800" color={C.teal}>{challenge.progress}/{challenge.goal}</Txt></Row>
           <View style={s.track}><View style={[s.fill, { width: `${(challenge.progress ?? 0) / (challenge.goal || 1) * 100}%` }]} /></View>
@@ -258,7 +266,7 @@ export default function Home() {
                   <Txt size={11} weight="700" color={st[1]} center>{when(e.start, locale, { weekday: 'short' })}</Txt>
                   <Txt size={20} weight="800" color={st[1]} center>{when(e.start, locale, { day: 'numeric' })}</Txt>
                 </View>
-                <View style={[s.evIcon, { backgroundColor: C.white }]}><Icon d={st[2]} size={22} color={st[1]} /></View>
+                <View style={[s.evIcon, { backgroundColor: C.card }]}><Icon d={st[2]} size={22} color={st[1]} /></View>
               </View>
               <View style={{ padding: 12, gap: 3 }}>
                 <Txt size={15} weight="800" lines={2}>{pick(e as never, 'title')}</Txt>
@@ -278,7 +286,7 @@ export default function Home() {
           <Pressable key={x.key} onPress={() => setTip(x)} accessibilityRole="button" style={[s.tip, { backgroundColor: x.c }]}>
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={[s.tipIcon]}><Icon d={x.icon} size={18} color={x.ink} /></View>
-              {x.screening === plan?.screening && <View style={[s.tag, { backgroundColor: C.white }]}><Txt size={10} weight="800" color={x.ink}>{T('يخصّك', 'For you')}</Txt></View>}
+              {x.screening === plan?.screening && <View style={[s.tag, { backgroundColor: C.card }]}><Txt size={10} weight="800" color={x.ink}>{T('يخصّك', 'For you')}</Txt></View>}
             </Row>
             <Txt size={11} weight="700" color={x.ink} style={{ marginTop: 10 }}>{L(x.tag, lang)}</Txt>
             <Txt size={16} weight="800" lines={2}>{L(x.title, lang)}</Txt>
@@ -318,31 +326,32 @@ export default function Home() {
 
 const s = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.tealMid },
-  bar: { backgroundColor: C.white, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
+  bar: { backgroundColor: C.card, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   hero: { padding: 20, paddingTop: 22, gap: 6, overflow: 'hidden', minHeight: 230 },
   top: { paddingHorizontal: 18, paddingBottom: 42, overflow: 'hidden' },
   topMark: { position: 'absolute', width: 340, height: 340, right: -90, top: 40, opacity: 0.06 },
   topBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   quick: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 11 },
+  handle: { alignSelf: 'center', marginTop: -20, width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: C.teal, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   body: { backgroundColor: C.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -26, paddingTop: 4 },
   team: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 16, paddingHorizontal: 12 },
   teamAva: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: C.mintSoft },
   teamBtn: { borderRadius: 12, paddingVertical: 9, alignItems: 'center', backgroundColor: C.mintSoft },
   heroMark: { position: 'absolute', width: 260, height: 260, left: -40, top: -10, opacity: 0.09 },
-  heroBtn: { backgroundColor: C.white, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  heroBtn: { backgroundColor: C.card, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
   heroArrow: { width: 40, height: 40, borderRadius: 8, backgroundColor: 'rgba(89,194,249,.28)', alignItems: 'center', justifyContent: 'center' },
   tip: { width: 210, borderRadius: 22, padding: 14, gap: 3 },
-  tipIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.85)', alignItems: 'center', justifyContent: 'center' },
+  tipIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.28)', alignItems: 'center', justifyContent: 'center' },
   tag: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  event: { width: 230, borderRadius: 22, backgroundColor: C.white, overflow: 'hidden' },
+  event: { width: 230, borderRadius: 22, backgroundColor: C.card, overflow: 'hidden' },
   evTop: { height: 84, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  date: { backgroundColor: C.white, borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10, minWidth: 50 },
+  date: { backgroundColor: C.card, borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10, minWidth: 50 },
   evIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  track: { height: 8, borderRadius: 4, backgroundColor: C.white, overflow: 'hidden' },
+  track: { height: 8, borderRadius: 4, backgroundColor: C.card, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: C.tealMid, borderRadius: 4 },
   line: { height: 4, borderRadius: 2, backgroundColor: C.line, marginHorizontal: 14 },
   lineFill: { height: 4, borderRadius: 2, backgroundColor: C.teal },
-  node: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: C.line, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
+  node: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   appt: { borderRadius: R.card, padding: 18, gap: 4 },
   dash: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(14,46,69,.25)', marginVertical: 10 },
   grid: { flexWrap: 'wrap', gap: 12, paddingHorizontal: 20 },

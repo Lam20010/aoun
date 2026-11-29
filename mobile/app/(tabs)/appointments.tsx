@@ -39,7 +39,7 @@ export default function Appointments() {
 
   const empty = (title: string, sub: string) => (
     <View style={s.empty}>
-      <Circle size={120} bg="#E5F3FC"><Icon d={ICON.calendar} size={48} color={C.teal} width={1.6} /></Circle>
+      <Circle size={120} bg="#0F2638"><Icon d={ICON.calendar} size={48} color={C.teal} width={1.6} /></Circle>
       <Txt size={19} weight="800" center>{title}</Txt>
       <Txt size={14} color={C.inkSoft} center>{sub}</Txt>
       <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 6 }}>
