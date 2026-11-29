@@ -118,5 +118,5 @@ The app shows the Sehhaty account (masked ID, insurance) in Settings, with a dem
 - Location is sent once to the Aoun server, which keeps only the distance.
 - Only settings and the booked plan are saved on the phone. Calls are not saved.
 - The phone keeps one random token for the person in secure storage; no name, ID or phone number is in the app.
-- Reminders are local notifications; nothing goes to a push server.
+- Medicine and appointment reminders use local notifications. Optional incoming screening calls use encrypted Expo push tokens registered by the patient in Settings.
 - Report files open through a one-time link that works for 5 minutes.

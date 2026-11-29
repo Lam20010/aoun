@@ -17,6 +17,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .coordination.common import clock
+from .coordination.access_campaigns import release_ride
 from .coordination.individual import booking_followup
 from . import catalog, link, sehhaty
 from .translate import localize
@@ -259,7 +260,7 @@ def me(request: Request, p=Depends(current_patient)):
     recommended = list(dict.fromkeys([case["screening"]] + [catalog.FAMILY_TO_SCREENING[c] for c in codes
                                                            if c in catalog.FAMILY_TO_SCREENING]
                                      + catalog.routine_for(p["age_band"], p["gender"] or "f")))
-    return {"patient": p["id"], "district": p["district"], "district_ar": catalog.DISTRICTS[p["district"]][0],
+    return {"patient": p["id"], "case_id": case["id"] if case else None, "district": p["district"], "district_ar": catalog.DISTRICTS[p["district"]][0],
             "district_en": catalog.DISTRICTS[p["district"]][1], "language": p["language"], "gender": p["gender"],
             "age_band": p["age_band"], "family_history": codes, "calls_ok": bool(p["contact_permission"]), "sehhaty": sehhaty.client().profile(p, request.app.state.vault.decrypt(p["phone_enc"])),
             "recommended": [{"key": k, "ar": catalog.SCREENINGS[k]["ar"], "en": catalog.SCREENINGS[k]["en"],
@@ -290,6 +291,8 @@ def set_calls(body: CallsIn, request: Request, p=Depends(current_patient)):
     with request.app.state.db.tx() as c:
         c.execute("UPDATE residents SET contact_permission = ? WHERE id = ?", (int(body.on), p["id"]))
         if not body.on:
+            from .coordination.device import revoke
+            revoke(c,p["id"])
             c.execute("""UPDATE outreach SET status='cancelled' WHERE status='pending'
                          AND case_id IN (SELECT id FROM cases WHERE resident_id=?)""", (p["id"],))
     return {"calls_ok": body.on}
@@ -366,6 +369,7 @@ def book(body: BookIn, request: Request, p=Depends(current_patient)):
         if c.execute("UPDATE slots SET remaining = remaining - 1 WHERE id = ? AND remaining > 0", (slot["id"],)).rowcount != 1:
             raise HTTPException(409, "slot_taken")
         if old is not None:
+            release_ride(c, old["id"], cancelled=True)
             c.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (old["id"],))
             c.execute("UPDATE slots SET remaining = remaining + 1 WHERE id = ?", (old["slot_id"],))
         for h in c.execute("SELECT * FROM holds WHERE case_id = ? AND status = 'held'", (case["id"],)).fetchall():
@@ -391,6 +395,7 @@ def cancel(request: Request, p=Depends(current_patient)):
         old = c.execute("SELECT * FROM bookings WHERE case_id = ? AND status = 'confirmed'", (case["id"],)).fetchone()
         if old is None:
             raise HTTPException(404, "no_booking")
+        release_ride(c, old["id"], cancelled=True)
         c.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (old["id"],))
         c.execute("UPDATE slots SET remaining = remaining + 1 WHERE id = ?", (old["slot_id"],))
         c.execute("UPDATE cases SET status = 'open' WHERE id = ?", (case["id"],))

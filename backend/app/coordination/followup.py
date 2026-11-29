@@ -1,6 +1,18 @@
 """Verify clinic outcomes and deliver due work into the synthetic patient inbox atomically."""
 from fastapi import HTTPException
+from ..security import new_id
 from .common import case_context, eligibility, enqueue, trace
+
+
+def callback(c, case_id, topic, at):
+    existing = c.execute("""SELECT id FROM tasks WHERE case_id=? AND type='nurse_callback' AND state='pending'
+                            ORDER BY run_at,id LIMIT 1""", (case_id,)).fetchone()
+    if existing:
+        return existing["id"], False
+    task_id = new_id("tk")
+    c.execute("INSERT INTO tasks (id,case_id,type,topic,run_at,state) VALUES (?,?,'nurse_callback',?,?,'pending')",
+              (task_id,case_id,topic,at.isoformat()))
+    return task_id, True
 
 
 def clinic_outcome(c, event_id, bid, outcome, now):
@@ -56,6 +68,8 @@ def deliver(c, now, limit=100):
             # This persisted inbox is the demo delivery adapter. The API does not call a telephone provider.
             c.execute("UPDATE outreach SET status='delivered',delivered_at=? WHERE id=?",
                       (now.isoformat(), job["id"]))
+            from .device import enqueue as enqueue_call_alert
+            enqueue_call_alert(c, job)
             delivered += 1
         else:
             c.execute("UPDATE outreach SET status='cancelled' WHERE id=?", (job["id"],))

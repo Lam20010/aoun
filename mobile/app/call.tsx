@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../src/ui/Avatar';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { AounLogo } from '../src/ui/AounLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, ICON } from '../src/ui/Icon';
 import { Circle, Row, Txt } from '../src/ui/kit';
@@ -19,23 +21,28 @@ export default function Call() {
   const session = useAgentSession();
   const lines = useApp((s) => s.lines);
   const plan = useApp((s) => s.plan);
-  const voice = useApp((s) => s.voice);
-  const persona = session.active?.personas[voice];
+  const { intro, voice: requestedVoice } = useLocalSearchParams<{ intro?: string; voice?: string }>();
+  const preferred = useApp((s) => s.voice);
+  const voice = requestedVoice === 'f' || requestedVoice === 'm' ? requestedVoice : preferred;
   const [sec, setSec] = useState(0);
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState('');
   const startEnded = useRef(session.endedCount);
   const revealed = lines.some((l) => l.who === 'u');
 
-  useEffect(() => { const i = setInterval(() => setSec((x) => x + 1), 1000); return () => clearInterval(i); }, []);
+  useEffect(() => {
+    if (session.status !== 'connected') return;
+    const i = setInterval(() => setSec((x) => x + 1), 1000);
+    return () => clearInterval(i);
+  }, [session.status]);
 
   // When the agent ends the call (or it drops), go back to the app.
   useEffect(() => {
     if (session.endedCount === startEnded.current) return;
     const done = !!useApp.getState().plan?.confirmed;
-    const id = setTimeout(() => router.replace('/home'), done ? 2200 : 900);
+    const id = setTimeout(() => router.replace(intro === '1' && !useApp.getState().welcomed ? '/welcome' : '/home'), done ? 2200 : 900);
     return () => clearTimeout(id);
-  }, [session.endedCount]);
+  }, [session.endedCount, intro]);
 
   const hang = () => { session.stop(); };
   const send = () => { const v = draft.trim(); if (!v) return; session.send(v); setDraft(''); setTyping(false); };
@@ -47,6 +54,7 @@ export default function Call() {
 
   return (
     <LinearGradient colors={GRAD.callBg} style={{ flex: 1 }}>
+      <StatusBar style="light" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 10 }}>
         <Row style={s.top}>
           <Pressable style={s.topBtn} accessibilityRole="button"><Row gap={6}><Icon d={ICON.chat} color={C.white} size={18} /><Txt size={15} weight="600" color={C.white}>{mm}:{ss}</Txt></Row></Pressable>
@@ -54,12 +62,9 @@ export default function Call() {
         </Row>
 
         <View style={{ alignItems: 'center', gap: 4 }}>
-          {revealed && persona ? (
-            <View style={[s.avatar, { overflow: 'hidden' }]}><Avatar size={64} talking={session.speaking} /></View>
-          ) : (
-            <Image source={require('../assets/aoun-icon.png')} style={{ width: 40, height: 40, tintColor: C.white }} />
-          )}
-          <Txt size={30} weight="700" color={C.white} center>{revealed && persona ? t(voice === 'f' ? 'female' : 'male') : t('aoun')}</Txt>
+          <AounLogo background="dark" width={85} />
+          {revealed && <View style={[s.avatar, { overflow: 'hidden' }]}><Avatar voice={voice} size={64} talking={session.speaking} /></View>}
+          <Txt size={30} weight="700" color={C.white} center>{t(voice === 'f' ? 'female' : 'male')}</Txt>
         </View>
 
         {(session.planShown || plan?.confirmed) && plan?.slot ? (

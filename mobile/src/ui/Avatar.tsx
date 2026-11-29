@@ -77,8 +77,8 @@ export function AvatarSvg({ voice, f, m, size = 46, talking }: { voice: 'f' | 'm
 }
 
 /** The assistant as the person has set them up. */
-export function Avatar({ size = 46, talking }: { size?: number; talking?: boolean }) {
-  const voice = useApp((s) => s.voice);
+export function Avatar({ size = 46, talking, voice }: { size?: number; talking?: boolean; voice?: 'f' | 'm' }) {
+  const preferred = useApp((s) => s.voice);
   const av = useApp((s) => s.avatar);
-  return <AvatarSvg voice={voice} f={av.f} m={av.m} size={size} talking={talking} />;
+  return <AvatarSvg voice={voice ?? preferred} f={av.f} m={av.m} size={size} talking={talking} />;
 }

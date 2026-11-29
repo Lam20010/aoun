@@ -946,5 +946,65 @@
       },
       "execution_mode": "immediate"
     }
+  },
+  {
+    "tool_config": {
+      "type": "webhook",
+      "name": "coordinate_turn",
+      "description": "Only after get_appointment returns allow_coordinate_turn=true and the resident agrees to send their scheduling words. Pass only their scheduling request. Returns choices bound to this call or a next action. Confirm outside this tool.",
+      "response_timeout_secs": 20,
+      "disable_interruptions": false,
+      "interruption_mode": "allow",
+      "force_pre_tool_speech": false,
+      "pre_tool_speech": "auto",
+      "assignments": [],
+      "tool_call_sound_behavior": "auto",
+      "tool_error_handling_mode": "auto",
+      "dynamic_variables": {
+        "dynamic_variable_placeholders": {}
+      },
+      "execution_mode": "immediate",
+      "api_schema": {
+        "request_headers": {
+          "X-Aoun-Key": {
+            "secret_id": "<YOUR_ELEVENLABS_SECRET_ID_FOR_AOUN_TOOL_KEY>"
+          }
+        },
+        "kind": "webhook",
+        "url": "https://aoun-voice-tools.onrender.com/tools/coordinate_turn",
+        "method": "POST",
+        "path_params_schema": {},
+        "request_body_schema": {
+          "description": "",
+          "dynamic_variable": "",
+          "is_omitted": false,
+          "type": "object",
+          "required": [
+            "conversation_id",
+            "utterance"
+          ],
+          "properties": {
+            "conversation_id": {
+              "type": "string",
+              "description": "",
+              "is_system_provided": false,
+              "dynamic_variable": "system__conversation_id",
+              "allowed_values_dynamic_variable": "",
+              "constant_value": "",
+              "is_omitted": false
+            },
+            "utterance": {
+              "type": "string",
+              "description": "Latest scheduling request in the original language. Omit names, IDs, contact numbers and medical details."
+            }
+          }
+        },
+        "content_type": "application/json",
+        "auth_resolved_params": [],
+        "mtls_on_token_request": false
+      },
+      "follow_redirects": false,
+      "follow_redirects_allowed_domains": []
+    }
   }
 ]

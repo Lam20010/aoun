@@ -74,10 +74,10 @@ class AounMinistry extends Component {
       }).catch(() => this.setState({ loggingIn: false, loginErr: "تعذّر الاتصال بالخادم" }));
   }
   logout() { setTok(""); this.setState({ needLogin: true, live: null, ins: null }); }
-  approveLive(id) {
+  approveLive(id, kind) {
     if (this.state.busy[id]) return;
     this.setState({ busy: Object.assign({}, this.state.busy, { [id]: true }) });
-    api("/interventions/" + id + "/approve", { method: "POST" }).then(() => { this._n = 4; this.poll(); }).catch(() => {})
+    api("/interventions/" + id + "/approve", { method: "POST", body: kind ? JSON.stringify({kind}) : undefined }).then(() => { this._n = 4; this.poll(); }).catch(() => {})
       .finally(() => this.setState({ busy: Object.assign({}, this.state.busy, { [id]: false }) }));
   }
   proposeLive(district, kind) {
@@ -145,7 +145,7 @@ class AounMinistry extends Component {
     v.ins = this.insightsVals();
     if (!L) { v.livePanel = { show: false }; return v; }
 
-    v.liveCount = fmtN(1240 + (s.tick * 37) % 400 + L.calls_now);
+    v.liveCount = fmtN(L.calls_now);
     const ivAll = L.interventions, approved = ivAll.filter((x) => x.status === "approved");
 
     // Live feed first, then the board's own simulated lines.
@@ -158,6 +158,12 @@ class AounMinistry extends Component {
     // Active interventions: the approved ones from the server come first.
     const liveActive = approved.slice(0, 4).map((iv) => {
       const st = IV_STYLE[iv.kind] || IV_STYLE.challenge;
+      if (iv.report) {
+        const r = iv.report;
+        const measured = r.impact.status === "estimated" ? " · التغيّر مقارنة بالحي المرجعي " + fmtN(r.impact.change_percentage_points) + " نقطة مئوية" : "";
+        return { title: iv.title_ar, where: "حي " + iv.district_ar, status: fmtN(r.bookings.attended) + " فحص مكتمل · " + fmtN(r.delivered_invitations) + " دعوة" + measured,
+          prog: Math.min(100,100 * r.bookings.attended / Math.max(1,r.allocated.seats)) + "%", bg: st[0], color: st[1], d: st[2] };
+      }
       const x = L.districts.find((d) => d.key === iv.district) || {};
       const status = iv.kind === "mobile_clinic" || iv.kind === "evening_hours" ? iv.slots + " موعد جديد · " + fmtN(x.booked || 0) + " حجز في الحي"
         : iv.kind === "transport" ? "مشاوير مجانية للمواعيد" : iv.kind === "challenge" ? "يظهر في تطبيق كل ساكن" : "رفيدة تتصل بلغتهم";
@@ -187,12 +193,34 @@ class AounMinistry extends Component {
           d: st[2], bg: st[0], color: st[1], done, pending: !done,
           approve: () => (iv ? this.approveLive(iv.id) : this.proposeLive(pilot.key, k)) };
       });
+      const plan = mine.find(iv => iv.status === "proposed" && iv.alternatives);
+      if (plan) {
+        v.hoodRecs = plan.alternatives.map(option => {
+          const style = IV_STYLE[option.kind] || IV_STYLE.challenge;
+          const unit = option.kind === "transport_program" ? " مشوار" : " موعد";
+          return { title: option.title_ar, why: fmtN(option.seats) + unit + " · " + fmtN(option.cost_sar) + " ريال · " + fmtN(option.staff_shifts) + " وردية",
+            impact: "الحجوزات المتوقعة " + fmtN(option.estimated_bookings), d: style[2], bg: style[0], color: style[1], done: false, pending: true,
+            approve: () => this.approveLive(plan.id, option.kind) };
+        });
+      }
       const bars = Object.entries(pilot.barriers).sort((p, q) => q[1] - p[1]).slice(0, 4);
       v.livePanel = { show: true, title: "مباشر من تجربة عون في حي " + pilot.ar,
         stats: [["حجوزات", pilot.booked], ["نتائج أدخلها الأطباء", pilot.results], ["اكتشاف مبكر", pilot.early], ["إحالات", pilot.referrals],
           ["دقائق مشي في ممشى الحي", pilot.walk_minutes], ["جيران ساعدوهم في حيّ عون", pilot.helped]].map(([k, n]) => ({ k, n: fmtN(n) })),
         bars: bars.map(([k, n]) => ({ k, n: fmtN(n) })), hasBars: bars.length > 0,
         note: "أعداد مجمّعة للحي فقط، بدون أي اسم أو رقم أو تشخيص. تتحدث كل ٦ ثوانٍ." };
+      const program = pilot.screening_program;
+      if (program) {
+        v.livePanel.stats = [["المتأخرون عن الفحص",program.overdue],["المواعيد المتاحة",program.available_slots],
+          ["العجز في المواعيد",program.gap],["فحوص مكتملة",program.completed]].map(([k,n]) => ({k,n:fmtN(n)}));
+        const study = pilot.campaign_impact;
+        if (study?.status === "estimated") {
+          v.livePanel.stats.push({ k:"تغيّر الإتمام مقارنة بالحي المرجعي (نقطة مئوية)", n:fmtN(study.change_percentage_points) });
+        } else if (study) {
+          v.livePanel.note = study.status === "observing" ? "قياس أثر الحملة مستمر حتى نهاية فترة المتابعة." :
+            "لا تتوفر مقارنة صالحة لتقدير أثر الحملة حاليًا.";
+        }
+      }
     } else {
       v.livePanel = { show: false };
     }

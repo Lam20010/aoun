@@ -16,7 +16,9 @@ def add_slot(c, sid, district, at, places, minutes, kind="center", campaign=None
 
 
 def seed(db, vault, now):
+    from .access_campaigns import seed_partners
     with db.tx() as c:
+        seed_partners(c)
         if c.execute("SELECT case_id FROM screening_program WHERE case_id='C1042'").fetchone():
             return
         c.execute("INSERT INTO campaign_inventory VALUES (1,30000,30,6) ON CONFLICT DO NOTHING")

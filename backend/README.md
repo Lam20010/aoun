@@ -19,7 +19,7 @@ The rehearsal uses a temporary SQLite database and simulated providers. It exerc
 
 | Scenario | What to look for |
 |---|---|
-| Al-Yarmouk | The city agent counts 780 overdue referrals and 360 available pilot places. The resource agent compares three strategies under the same budget, staffing, travel and mobile-unit constraints. The Ministry’s approval creates 180 bookable places across three evenings and queues invitations. |
+| Al-Yarmouk | The city agent counts 780 overdue referrals and 360 available pilot places. The resource agent compares mobile, extended-hour, community, workplace and transport options under the same budget, staffing, travel and mobile-unit constraints. The Ministry’s approval creates 180 bookable places across three evenings and queues invitations. |
 | Resident #1042 | The resident receives an invitation, asks for an evening appointment with a ride, and approves a specific offer. A missed visit triggers another invitation. The resident accepts a different slot. The clinic reports completion and the Ministry count increases by one. |
 
 Projected bookings and verified completions appear separately. A missed appointment and its replacement count as two visits and one completed screening. All population, capacity, costs, travel times and attendance in the rehearsal are synthetic.
@@ -30,12 +30,24 @@ Projected bookings and verified completions appear separately. A missed appointm
 |---|---|
 | Orchestrator | Every ten seconds, reads due referrals, diagnoses district gaps, monitors campaigns, and delivers pending work. Pending jobs survive a restart. An operator can run the same cycle immediately with `POST /v2/operations/tick`. |
 | Eligibility | Reads due dates and flags supplied by the simulated Sehhaty referral feed. Queues contact only for an open, due case with current outreach permission. |
-| Behavioral | Uses the resident’s stated barrier and preferences for the visit. Explicit permission saves preferences across visits. `DELETE /v2/patient/memory` forgets them. A previous missed appointment informs subsequent slot ranking. |
+| Behavioral | Uses the resident’s stated barrier and preferences for the visit. Explicit permission saves preferences across visits. `DELETE /v2/patient/memory` forgets them. With permission, the attendance pattern for the venue, time band and arranged ride informs the next search. Miss recovery excludes the previous missed slot. |
 | City intelligence | Aggregates enrolled cases by district. Cohorts under 50 and reported barrier categories under 50 are suppressed in the program summary. At five or more observed campaign outcomes, a miss rate of 25% or higher triggers a review and a new proposal when feasible. |
 | Resources | Ranks compatible slots for the patient and the existing voice tools. For campaigns it compares mobile clinics, longer clinic hours and community-center screening. It ranks feasible options by estimated bookings and then by cost. The estimate uses synthetic barrier counts and an explicit assumption in `campaigns.py`. |
 | Follow-up | Delivers invitations and reminders to the simulated patient inbox. Consent and case status are checked again at delivery. Clinic events are deduplicated. Completion closes the case, and a missed visit asks the resident to choose again. |
 
-The five coordination agents use deterministic policies and database-backed tools. Rufaydah and Rafeed retain the existing conversational voice integration. The rehearsal uses an in-app delivery adapter and simulated Sehhaty and ride references.
+The Behavioral agent can interpret a resident’s Arabic or English message through a structured Anthropic tool call. Scheduling, eligibility, allocation, staff approval and clinic completion use transaction-backed decisions. The Resource agent can allocate capacity at registered workplace, university, residential or community sites, extend hours, deploy a mobile unit, or fund rides to existing appointments. A nurse can view and resolve requested callbacks.
+
+The rehearsal also follows two synthetic populations across matched observation windows. Clinic receipts move Al-Yarmouk from 45/900 to 90/900 completed screenings while Qurtubah remains at 9/180. The adjusted change is +5 percentage points in this fixture. The report returns an observation status for an immature window, a missing baseline or an overlapping campaign. This observational estimate depends on the available comparison district.
+
+### Configure connected features
+
+Supply `ANTHROPIC_API_KEY` and a tool-capable `AOUN_REASONING_MODEL` in the server environment. The patient can enable message processing, outreach access to health history and future attendance learning separately in Settings. A search yields real offers. Patients explicitly confirm bookings, callbacks and referral closure. In demo mode, an unconfigured model uses a labelled, limited Arabic/English scheduling vocabulary. The no-key rehearsal exercises this path with a free-text message. Provider errors and unconfigured production calls return HTTP 503. The manual booking flow stays available. The service retains fixed scheduling choices for 15 minutes of conversational context. It does not persist the utterance.
+
+For hosted voice, create the `coordinate_turn` webhook from `agents/elevenlabs/tools.json`, configure its destination on your backend and its `X-Aoun-Key` secret, then attach the returned tool ID and the updated prompts to the two booking agents. The tool receives the active provider conversation ID. Offers are bound to that call.
+
+For an incoming call notification use an EAS development or release build with APNs/FCM credentials. Set `EXPO_PUBLIC_EAS_PROJECT_ID` and `AOUN_API_BASE` at build time, and `AOUN_DEVICE_ALERTS_ENABLED=1` on the matching backend. Set `EXPO_ACCESS_TOKEN` if the Expo project uses enhanced push security. Enable calls and register the device in Settings. Answering rechecks the referral and contact consent before opening the microphone and starting a provider conversation. The gateway ticket records acceptance by Expo. Physical receipt and audio require a signed-device rehearsal.
+
+The backend tests use synthetic residents and mock the model and push gateway at their HTTP boundaries. The release workflow runs the care scenarios on PostgreSQL 16 when pushed to GitHub.
 
 ## Run the service
 

@@ -122,7 +122,8 @@ def test_campaign_approval_and_capacity(service):
     assert propose(c, max_travel_minutes=3).status_code == 409
     plan = ok(propose(c))
     assert ok(propose(c))["id"] == plan["id"]
-    assert len(plan["alternatives"]) == 3 and plan["alternatives"][0]["kind"] == "mobile_clinic"
+    assert {option["kind"] for option in plan["alternatives"]} == {"mobile_clinic","community_center","extended_hours","workplace","transport_program"}
+    assert plan["alternatives"][0]["kind"] == "mobile_clinic"
     assert district(c)["available_slots"] == 360
     path = ROOT+"/ministry/campaigns/"+plan["id"]+"/approval"
     choice = {"kind": "mobile_clinic"}

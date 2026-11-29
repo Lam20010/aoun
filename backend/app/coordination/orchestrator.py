@@ -6,22 +6,19 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
-from . import campaigns, followup, individual
+from . import campaigns, followup, individual, personalization, access_campaigns, device
 from .common import clock, trace
 
 
 class Orchestrator:
-    def __init__(self, db, settings):
+    def __init__(self, db, settings, vault):
+        self.vault = vault
         self.db = db
         self.settings = settings
 
     def discover(self, c, now):
         # The synthetic Sehhaty feed supplies the due flag. Reading a referral never grants contact consent.
-        due = c.execute("""SELECT sc.id FROM screening_program p JOIN cases sc ON sc.id=p.case_id
-                           JOIN residents r ON r.id=sc.resident_id
-                           WHERE sc.status='open' AND sc.due=1 AND sc.due_date<=? AND r.contact_permission=1
-                           AND NOT EXISTS (SELECT 1 FROM outreach o WHERE o.case_id=sc.id)
-                           ORDER BY sc.due_date,sc.id LIMIT 20""", (now.date().isoformat(),)).fetchall()
+        due = personalization.work_queue(c, now)
         for row in due:
             individual.identify(c, row["id"], now)
         districts = c.execute("""SELECT DISTINCT r.district FROM screening_program p
@@ -30,15 +27,17 @@ class Orchestrator:
                                                    AND ca.status IN ('proposed','active'))""").fetchall()
         for row in districts:
             state = campaigns.district_state(c, row["district"], now)
-            if state["suppressed"] or state["gap"] <= 0:
+            if state["suppressed"]:
                 continue
             limits = campaigns.DEFAULT_LIMITS
-            if campaigns.options(c, state, limits):
+            if campaigns.options(c, state, limits, now):
                 campaigns.propose(c, row["district"], limits, now)
 
     def tick(self):
         now = clock(self.settings)
         with self.db.tx() as c:
+            c.execute("DELETE FROM turn_context WHERE expires_at<=?", (now.isoformat(),))
+            device.expire_calls(c)
             self.discover(c, now)
             active = c.execute(
                 "SELECT * FROM campaigns WHERE status='active' ORDER BY approved_at,id").fetchall()
@@ -48,6 +47,7 @@ class Orchestrator:
                 ) + timedelta(days=decision["selected"]["days"])
                 if now.date() > last_day or (now.date() == last_day and now.hour >= 22):
                     c.execute("UPDATE campaigns SET status='closed' WHERE id=?", (row["id"],))
+                    access_campaigns.return_unused_rides(c, row["id"], row["district"])
                     trace(c, "city_intelligence", "close_campaign", row["id"], "window_ended", now)
                 observed = campaigns.monitor(c, row["id"], now)
                 if observed["next_action"] != "review_barriers_and_replan":
@@ -63,7 +63,9 @@ class Orchestrator:
                 c.execute("INSERT INTO campaign_reviews VALUES (?,?,?)",
                           (row["id"], draft["id"] if draft else None, now.isoformat()))
                 trace(c, "city_intelligence", "review_outcomes", row["id"], observed["next_action"], now)
-            return followup.deliver(c, now)
+            result = followup.deliver(c, now)
+        device.dispatch(self.db, self.vault, now)
+        return result
 
 
 @asynccontextmanager

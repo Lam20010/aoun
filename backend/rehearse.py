@@ -2,6 +2,7 @@
 import logging
 import secrets
 import tempfile
+from unittest.mock import patch
 from pathlib import Path
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -9,6 +10,73 @@ from datetime import datetime, timedelta
 from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
+from app.security import hash_token
+
+
+def rehearse_impact(settings):
+    """Advance two synthetic referral cohorts across equal observation windows."""
+    app = create_app(settings)
+    db = app.state.db
+    origin = datetime.fromisoformat(settings.demo_now)
+    admin = {"X-Admin-Key": settings.admin_key}
+    clinic = {"X-Clinic-Key": settings.clinic_key}
+
+    def advance(at):
+        app.state.settings = replace(settings, demo_now=at.isoformat())
+        app.state.orchestrator.settings = app.state.settings
+
+    try:
+        from contextlib import closing
+        with closing(TestClient(app)) as client:
+            def request(method, path, headers, payload=None):
+                response = client.request(method, path, headers=headers, json=payload)
+                response.raise_for_status()
+                return response.json()
+
+            def visits(district, day, number, campaign=None):
+                people = db.all("""SELECT sc.id,sc.resident_id FROM cases sc JOIN residents r ON r.id=sc.resident_id
+                                   JOIN screening_program sp ON sp.case_id=sc.id WHERE r.district=? AND sc.due=1
+                                   AND r.contact_permission=1 AND sc.status='open' ORDER BY sc.id LIMIT ?""", district, number)
+                slots = db.all("""SELECT s.id,s.start_local,s.remaining FROM slots s JOIN program_slots p ON s.id=p.slot_id
+                                  WHERE s.district=? AND s.start_local>=? AND COALESCE(p.campaign_id,'')=?
+                                  ORDER BY s.start_local,s.id""", district, (origin+timedelta(days=day)).replace(hour=0).isoformat(), campaign or "")
+                capacity = (slot for slot in slots for _ in range(slot["remaining"]))
+                scheduled = []
+                for person in people:
+                    slot = next(capacity)
+                    # Issue a unique identity for each fictional participant inside this disposable database.
+                    token = secrets.token_hex(32)
+                    with db.tx() as c:
+                        c.execute("INSERT INTO patient_tokens VALUES (?,?,?)",
+                                  (hash_token(token), person["resident_id"], settings.demo_now))
+                    request("POST", "/patient/book", {"Authorization": "Bearer "+token}, {"slot_id": slot["id"]})
+                    booking = db.one(
+                        "SELECT id FROM bookings WHERE case_id=? AND status='confirmed'", person["id"])
+                    scheduled.append((datetime.fromisoformat(slot["start_local"]), booking["id"]))
+                assert len(scheduled) == number
+                return scheduled
+
+            def complete(scheduled):
+                for when, bid in sorted(scheduled):
+                    advance(when+timedelta(minutes=10))
+                    request("POST", "/v2/clinic/events", clinic,
+                            {"event_id": "obs-"+bid, "booking_id": bid, "outcome": "completed"})
+
+            complete(visits("Al-Yarmouk", 2, 45)+visits("Qurtubah", 2, 9))
+            advance(origin+timedelta(days=5))
+            proposal = request("POST", "/v2/ministry/districts/Al-Yarmouk/proposals", admin, {})
+            url = "/v2/ministry/campaigns/"+proposal["id"]
+            approval = request("POST", url+"/approval", admin, {"kind": "mobile_clinic"})
+            window = approval["impact"]
+            assert window["status"] == "observing"
+            complete(visits("Al-Yarmouk", 6, 90, proposal["id"])+visits("Qurtubah", 6, 9))
+            advance(datetime.fromisoformat(window["available_at"]))
+            result = request("GET", url+"/impact", admin)
+            assert result["comparison_district"] == "Qurtubah" and result["change_percentage_points"] == 5.0
+            print("Synthetic observed completion | Al-Yarmouk 45/900 → 90/900; Qurtubah 9/180 → 9/180.")
+            print("Matched before/after difference | +5.0 percentage points in this rehearsal.")
+    finally:
+        db.close()
 
 
 def run():
@@ -45,14 +113,21 @@ def run():
             print(
                 f"Al-Yarmouk | {inputs['overdue']} overdue · {inputs['available_slots']} existing places · gap {inputs['gap']}")
             for option in plan["alternatives"]:
+                unit = "rides to existing slots" if option["kind"] == "transport_program" else "screening places"
                 print(
-                    f"  {option['kind']}: {option['seats']} places, SAR {option['cost_sar']:,}, {option['staff_shifts']} staff shifts")
+                    f"  {option['kind']}: {option['seats']} {unit}, SAR {option['cost_sar']:,}, {option['staff_shifts']} staff shifts")
             campaign = "/v2/ministry/campaigns/"+plan["id"]
             allocation = request("POST", campaign+"/approval", admin,
                                  kind=plan["alternatives"][0]["kind"])["allocated"]
             print(f"MOH approved {allocation['kind']} | {allocation['window']} for {allocation['days']} days")
-            info = request("POST", "/v2/patient/options", patient,
-                           barrier="work_hours", evening=True, ride=True, remember=True)
+            request("PUT", "/v2/patient/intelligence-permissions", patient,
+                    allow_history=False, allow_learning=True, allow_model=True)
+            with patch.dict("os.environ", {"ANTHROPIC_API_KEY": ""}):
+                info = request("POST", "/v2/patient/referrals/C1042/turn", patient,
+                               utterance="أقدر بعد الدوام وأحتاج توصيل", allow_model_processing=True,
+                               remember_preferences=True)
+            assert info["reasoning_source"] == "offline_demo" and info["action"] == "search_slots"
+            print("Rufaydah | offline Arabic scheduling turn → evening offer with a ride")
             first = info["options"][0]
             confirm_path = "/v2/patient/confirm"
             booking = request("POST", confirm_path, patient, offer_id=first["offer_id"], accepted=True)
@@ -80,6 +155,8 @@ def run():
         finally:
             client.close()
             app.state.db.close()
+
+        rehearse_impact(replace(settings, db_path=str(Path(folder)/"impact.db")))
 
 
 if __name__ == "__main__":

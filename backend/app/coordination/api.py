@@ -37,7 +37,7 @@ class Constraints(Strict):
 
 
 class Approval(Strict):
-    kind: Literal["mobile_clinic", "extended_hours", "community_center"]
+    kind: Literal["mobile_clinic", "extended_hours", "community_center", "workplace", "university", "residential_compound", "transport_program"]
 
 
 class Outcome(Strict):
@@ -91,6 +91,9 @@ def forget(request: Request, resident=Depends(patient.current_patient)):
     with request.app.state.db.tx() as c:
         c.execute(
             "DELETE FROM behavior_memory WHERE case_id IN (SELECT id FROM cases WHERE resident_id=?)", (resident["id"],))
+        c.execute("DELETE FROM turn_context WHERE resident_id=?", (resident["id"],))
+        c.execute("UPDATE care_permissions SET allow_learning=0 WHERE resident_id=?", (resident["id"],))
+        c.execute("DELETE FROM prior_bookings_at_consent WHERE resident_id=?", (resident["id"],))
     return {"forgotten": True}
 
 

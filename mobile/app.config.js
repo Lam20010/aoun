@@ -4,6 +4,9 @@ module.exports = ({ config }) => {
   return {
     ...config,
     android: { ...config.android, ...(key ? { config: { googleMaps: { apiKey: key } } } : {}) },
-    extra: { ...config.extra, hasGoogleMapsKey: !!key },
+    extra: { ...config.extra,
+      ...(process.env.AOUN_API_BASE ? { apiBase: process.env.AOUN_API_BASE } : {}),
+      ...(process.env.EXPO_PUBLIC_EAS_PROJECT_ID ? { eas: { projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID } } : {}),
+      hasGoogleMapsKey: !!key, simulatorCall: process.env.PLATFORM_NAME === 'iphonesimulator' || process.env.AOUN_CALL_DEMO === '1' },
   };
 };

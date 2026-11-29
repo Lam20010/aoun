@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from . import admin, demo, doctor, integrations, link, location, ministry, patient, tools, webhooks
-from .coordination import api as coordination, fixtures
+from .coordination import api as coordination, fixtures, intelligence_api, device
 from .coordination.common import clock
 from .coordination.orchestrator import Orchestrator, lifespan
 from .config import Settings, load_settings
@@ -27,10 +27,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.vault = PhoneVault(settings.phone_enc_key)
     app.state.db = Database(settings.db_path)
-    seed_demo(app.state.db, app.state.vault)  # also seeds open times, doctors and past records
-    app.state.orchestrator = Orchestrator(app.state.db, settings)
-    link.seed_interventions(app.state.db)
+    app.state.orchestrator = Orchestrator(app.state.db, settings, app.state.vault)
     if settings.demo_mode:
+        seed_demo(app.state.db, app.state.vault)
+        link.seed_interventions(app.state.db)
         fixtures.seed(app.state.db, app.state.vault, clock(settings))
         link.seed_activity_demo(app.state.db)
 
@@ -60,6 +60,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"ok": True}
 
     app.include_router(coordination.router)
+    app.include_router(intelligence_api.router)
+    app.include_router(device.router)
     app.include_router(tools.router)
     app.include_router(admin.router)
     app.include_router(webhooks.router)

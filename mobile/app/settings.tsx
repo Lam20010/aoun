@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import Constants from 'expo-constants';
+import { scheduleDemoCall } from '../src/notify';
 import { Pressable, Switch, View } from 'react-native';
 import { Screen } from '../src/ui/Screen';
 import { Icon, ICON } from '../src/ui/Icon';
@@ -7,6 +10,7 @@ import { LANGS, useT, type Lang } from '../src/i18n';
 import { useApp, type Voice } from '../src/store';
 import { api, refresh } from '../src/api';
 import { router } from 'expo-router';
+import { CarePermissions } from '../src/ui/CarePermissions';
 import { Avatar } from '../src/ui/Avatar';
 
 export default function Settings() {
@@ -15,6 +19,17 @@ export default function Settings() {
   const pickLang = (l: Lang) => { set({ lang: l }); api.language(l).catch(() => {}); };
   const me = useApp((st) => st.me);
   const seh = me?.sehhaty;
+  const [callNotice, setCallNotice] = useState('');
+  const replay = async () => {
+    try {
+      const scheduled = await scheduleDemoCall(lang);
+      setCallNotice(scheduled
+        ? (lang === 'ar' ? 'ارجعي لشاشة الآيفون الرئيسية. بيجيك إشعار رفيدة بعد ١٢ ثانية.' : 'Go to the iPhone Home Screen. Rufaydah’s call notification arrives in 12 seconds.')
+        : (lang === 'ar' ? 'فعّلي إشعارات عون في إعدادات الآيفون عشان توصلك المكالمة التجريبية.' : 'Allow Aoun notifications in iPhone Settings to receive the demo call.'));
+    } catch {
+      setCallNotice(lang === 'ar' ? 'تعذّر إرسال إشعار المكالمة. جرّبي مرة ثانية.' : 'The call notification could not be scheduled. Try again.');
+    }
+  };
   const profiles: [string, 'pCitizen' | 'pCitizenIns' | 'pResidentIns' | 'pResidentNo'][] = [['citizen', 'pCitizen'], ['citizen_insured', 'pCitizenIns'], ['resident_insured', 'pResidentIns'], ['resident_uninsured', 'pResidentNo']];
   const current = seh ? (seh.id_type === 'citizen' ? (seh.insurance ? 'citizen_insured' : 'citizen') : (seh.insurance ? 'resident_insured' : 'resident_uninsured')) : '';
   const switchProfile = async (k: string) => { try { await api.sehhatyProfile(k); await refresh(); } catch {} };
@@ -34,6 +49,7 @@ export default function Settings() {
           })}
         </View>
       </Card>
+      <CarePermissions />
       {seh && (
         <Card style={{ gap: 8 }}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -64,6 +80,12 @@ export default function Settings() {
         <Txt size={13} color={C.muted}>{me?.calls_ok === false
           ? (lang === 'ar' ? 'المكالمات موقفة. ما راح نتصل عليك، وتقدرين تحجزين من التطبيق وتسألين المساعدة بالكتابة أو الصوت داخل التطبيق.' : 'Calls are off. We will not call you; you can book in the app and ask the assistant by text or voice inside the app.')
           : (lang === 'ar' ? 'رفيدة تتصل عشان ترتّب فحصك وتذكّرك. تقدرين توقفينها متى ما بغيتي.' : 'Rufaida calls to arrange your check-up and remind you. You can turn this off any time.')}</Txt>
+        {Constants.expoConfig?.extra?.simulatorCall && <>
+          <Pressable accessibilityRole="button" onPress={replay} style={{ backgroundColor: C.bg, borderRadius: 16, padding: 12 }}>
+            <Txt size={15} weight="600" color={C.teal}>{lang === 'ar' ? 'جرّبي مكالمة رفيدة من شاشة الآيفون الرئيسية' : 'Try Rufaydah’s call from the iPhone Home Screen'}</Txt>
+          </Pressable>
+          {!!callNotice && <Txt size={13} color={C.inkSoft}>{callNotice}</Txt>}
+        </>}
       </Card>
       <Card style={{ gap: 10 }}>
         <Row gap={8}><Icon d={ICON.text} color={C.teal} /><Txt size={16} weight="700">{t('textSize')}</Txt></Row>

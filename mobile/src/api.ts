@@ -47,7 +47,26 @@ export function ensurePatient(): Promise<string> {
   return pending;
 }
 
+export type CareTurn = {
+  reasoning_source: 'offline_demo' | 'anthropic';
+  action: 'search_slots' | 'offer_callback' | 'review_refusal' | 'explain_screening' | 'clarify';
+  options: {offer_id: string; start: string; center: string; ride: boolean}[];
+  next_action?: string;
+  screening?: {ar: string; en: string};
+};
+export type IntelligencePermissions = { allow_history: boolean; allow_learning: boolean; allow_model: boolean };
 export const api = {
+  intelligencePermissions: () => req<IntelligencePermissions>('/v2/patient/intelligence-permissions'),
+  savePermissions: (body: IntelligencePermissions) => req<IntelligencePermissions>('/v2/patient/intelligence-permissions', { method: 'PUT', body }),
+  callDevice: () => req<{available: boolean; registered: boolean}>('/v2/patient/call-device'),
+  interpretTurn: (id: string, utterance: string, remember: boolean) => req<CareTurn>(
+    '/v2/patient/referrals/' + encodeURIComponent(id) + '/turn', { body: { utterance, allow_model_processing: true, remember_preferences: remember } }),
+  confirmOffer: (offer_id: string) => req('/v2/patient/confirm', { body: { offer_id, accepted: true } }),
+  referralDecision: (id: string, action: 'callback' | 'decline') => req(
+    '/v2/patient/referrals/' + encodeURIComponent(id) + '/' + action, { body: { confirmed: true } }),
+  registerDevice: (token: string) => req('/v2/patient/call-device', { method: 'PUT', body: { token } }),
+  removeDevice: () => req('/v2/patient/call-device', { method: 'DELETE' }),
+  callInvitation: (id: string) => req<{case_id: string}>('/v2/patient/call-invitations/' + encodeURIComponent(id)),
   me: () => req<Me>('/patient/me'),
   catalog: () => req<Catalog>('/patient/catalog', { auth: false }),
   plan: () => req<Plan>('/patient/plan'),
@@ -74,13 +93,19 @@ export const api = {
   calendarLink: async () => API_BASE + (await req<{ path: string }>('/patient/calendar/link')).path,
   accessLog: () => req<{ entries: { doctor_ar: string; doctor_en: string; action: string; at: string }[] }>('/patient/access-log'),
 
-  // the booking call (demo server)
-  start: (voice: string, lang: string) => req<{ k: string }>('/demo/start', { body: token ? { voice, lang, p: token } : { voice, lang }, auth: false }),
-  bind: (k: string, conversationId: string) => req('/demo/bind', { body: { k, conversation_id: conversationId }, auth: false }),
-  status: (k: string) => req<{ location: 'idle' | 'asked' | 'allowed' | 'refused' }>('/demo/status?k=' + encodeURIComponent(k), { auth: false }),
-  location: (k: string, allow: boolean, lat?: number, lon?: number) =>
-    req('/demo/location', { body: lat === undefined ? { k, allow } : { k, allow, lat, lon }, auth: false }),
-  callPlan: (k: string) => req<Plan>('/demo/plan?k=' + encodeURIComponent(k), { auth: false }),
+  // An outreach invitation is answered with the resident's bearer token. The standalone rehearsal uses a demo key.
+  start: (voice: string, lang: string, invitation?: string) => invitation
+    ? req<{ k: string; agent_id: string }>('/v2/patient/call-invitations/' + encodeURIComponent(invitation) + '/answer', { body: { voice, lang } })
+    : req<{ k: string; agent_id: string }>('/demo/start', { body: token ? { voice, lang, p: token } : { voice, lang }, auth: false }),
+  bind: (k: string, conversationId: string) => k.startsWith('ringcall_')
+    ? req('/v2/patient/calls/' + k + '/bind', { body: { conversation_id: conversationId } })
+    : req('/demo/bind', { body: { k, conversation_id: conversationId }, auth: false }),
+  status: (k: string) => req<{ location: 'idle' | 'asked' | 'allowed' | 'refused' }>(
+    k.startsWith('ringcall_') ? '/v2/patient/calls/' + k + '/status' : '/demo/status?k=' + encodeURIComponent(k), { auth: k.startsWith('ringcall_') }),
+  location: (k: string, allow: boolean, lat?: number, lon?: number) => k.startsWith('ringcall_')
+    ? req('/v2/patient/calls/' + k + '/location', { body: { allow, lat, lon } })
+    : req('/demo/location', { body: { k, allow, lat, lon }, auth: false }),
+  callPlan: (k: string) => req<Plan>(k.startsWith('ringcall_') ? '/v2/patient/calls/' + k + '/plan' : '/demo/plan?k=' + encodeURIComponent(k), { auth: k.startsWith('ringcall_') }),
 };
 
 /** Refresh the person and their plan into the store. */

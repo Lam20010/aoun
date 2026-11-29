@@ -111,7 +111,7 @@ All four agents use the same core setup:
 - **Languages:** Arabic, English, Urdu, Hindi, Bengali, Filipino and Indonesian, each with its own voice.
 
 The agents live in the team's ElevenLabs account. To recreate them in another account:
-1. Create the webhook tools from `agents/elevenlabs/tools.json`. Each one sends the header `X-Aoun-Tool-Key` from an ElevenLabs secret that holds the server's `AOUN_TOOL_KEY`.
+1. Create the webhook tools from `agents/elevenlabs/tools.json`. Each one sends the header `X-Aoun-Key` from an ElevenLabs secret that holds the server's `AOUN_TOOL_KEY`.
 2. Create the client tools from the same file.
 3. Create each agent with its prompt from `agents/*.md` and its settings from `agents/elevenlabs/agents.json`.
 4. Put the new agent ids in `mobile/src/agents/*.ts` and in the server's `AOUN_AGENT_RUFAIDA` / `AOUN_AGENT_RAFEED`.
