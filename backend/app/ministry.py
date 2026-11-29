@@ -1,6 +1,7 @@
 """Ministry view: aggregate counts only, and any group under 50 residents is hidden."""
 from collections import defaultdict
 
+import json
 import hmac
 import os
 from datetime import datetime, timedelta, timezone
@@ -11,6 +12,8 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import catalog, link
+from .coordination import campaigns
+from .coordination.common import clock
 from .security import _same, hash_token, new_id, require_admin_key, secrets_token
 
 router = APIRouter(prefix="/ministry")
@@ -173,6 +176,12 @@ def live(request: Request, range: str = "year", staff=Depends(current_staff)):
                      "walk": "walk_minutes", "helped": "helped", "contacted": "contacted"}.get(kind)
             if field:
                 d[field] += n
+    with db.tx() as c:
+        now = clock(request.app.state.settings)
+        for district, summary in districts.items():
+            state = campaigns.district_state(c, district, now)
+            if not state["suppressed"]:
+                summary["screening_program"] = state
     calls_now = db.one("SELECT COUNT(*) AS n FROM call_sessions WHERE status = 'active' AND created_at > ?",
                        (_now() - timedelta(minutes=15)).isoformat())["n"]
     return {"range": range, "districts": list(districts.values()), "feed": feed(db), "calls_now": calls_now,
@@ -214,6 +223,20 @@ def feed(db, limit: int = 12) -> list[dict]:
 
 def interventions(db) -> list[dict]:
     out = []
+    rows = db.all("SELECT * FROM campaigns WHERE status IN ('active','proposed') ORDER BY created_at DESC,id")
+    titles = {"mobile_clinic": ("عيادة متنقلة", "Mobile screening clinic"),
+              "extended_hours": ("تمديد ساعات المركز", "Extended clinic hours"),
+              "community_center": ("فحص في مركز الحي", "Community-center screening")}
+    for row in rows:
+        decision = json.loads(row["decision"])
+        choice = decision.get("selected") or decision["alternatives"][0]
+        ar, en = titles[choice["kind"]]
+        seats, days, cost = choice["seats"], choice["days"], choice["cost_sar"]
+        out.append({"id":row["id"], "district":row["district"], "district_ar":catalog.DISTRICTS[row["district"]][0],
+                    "kind":choice["kind"], "status":"approved" if row["status"]=="active" else "proposed",
+                    "title_ar":ar, "title_en":en, "detail_ar":f"{seats} موعد خلال {days} أيام، بتكلفة تقديرية {cost} ريال",
+                    "detail_en":f"{seats} places over {days} days, estimated SAR {cost}",
+                    "approved_at":row["approved_at"], "slots":seats})
     for r in db.all("SELECT * FROM interventions ORDER BY status = 'approved', created_at DESC"):
         ar, en, dar, den = link.IV[r["kind"]]
         out.append({"id": r["id"], "district": r["district"], "district_ar": catalog.DISTRICTS[r["district"]][0],
@@ -241,6 +264,15 @@ def propose(body: ProposeIn, request: Request, staff=Depends(current_staff)):
 def approve(iv_id: str, request: Request, staff=Depends(current_staff)):
     """A person approves; then the intervention changes what people in that district can book."""
     db = request.app.state.db
+    if iv_id.startswith("camp_"):
+        with db.tx() as c:
+            row = c.execute("SELECT decision FROM campaigns WHERE id=?", (iv_id,)).fetchone()
+            if row is None:
+                raise HTTPException(404, "campaign_not_found")
+            decision = json.loads(row["decision"])
+            choice = decision.get("selected") or decision["alternatives"][0]
+            campaigns.approve(c, iv_id, choice["kind"], staff, clock(request.app.state.settings))
+        return {"interventions": interventions(db)}
     with db.tx() as c:
         iv = c.execute("SELECT * FROM interventions WHERE id = ?", (iv_id,)).fetchone()
         if iv is None:

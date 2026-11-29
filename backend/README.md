@@ -1,9 +1,62 @@
-# Aoun voice tools (عون)
+# عون 2.0 backend
 
-The backend that the call agents **Rafeed (رفيد)** and **Rufaida (رُفيدة)** use during a phone call.
-Built for the agentX hackathon, Ministry of Health track. All data here is fictional.
+The pilot follows a screening referral from outreach to a clinic-verified visit. The patient app, Rufaydah’s voice tools, the clinician portal and the Ministry board use the same case, booking and capacity records.
 
-## What it does
+## Rehearse the two judging scenarios
+
+From the repository root, run these commands with Python 3.12.
+
+```sh
+cd backend
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python rehearse.py
+python -m pytest -q
+```
+
+The rehearsal uses a temporary SQLite database and simulated providers. It exercises the FastAPI handlers, moves the demo clock to each appointment and prints the results. You can rerun it without resetting an existing database or configuring a provider credential.
+
+| Scenario | What to look for |
+|---|---|
+| Al-Yarmouk | The city agent counts 780 overdue referrals and 360 available pilot places. The resource agent compares three strategies under the same budget, staffing, travel and mobile-unit constraints. The Ministry’s approval creates 180 bookable places across three evenings and queues invitations. |
+| Resident #1042 | The resident receives an invitation, asks for an evening appointment with a ride, and approves a specific offer. A missed visit triggers another invitation. The resident accepts a different slot. The clinic reports completion and the Ministry count increases by one. |
+
+Projected bookings and verified completions appear separately. A missed appointment and its replacement count as two visits and one completed screening. All population, capacity, costs, travel times and attendance in the rehearsal are synthetic.
+
+## Coordination and permissions
+
+| Component | Behavior and entry point |
+|---|---|
+| Orchestrator | Every ten seconds, reads due referrals, diagnoses district gaps, monitors campaigns, and delivers pending work. Pending jobs survive a restart. An operator can run the same cycle immediately with `POST /v2/operations/tick`. |
+| Eligibility | Reads due dates and flags supplied by the simulated Sehhaty referral feed. Queues contact only for an open, due case with current outreach permission. |
+| Behavioral | Uses the resident’s stated barrier and preferences for the visit. Explicit permission saves preferences across visits. `DELETE /v2/patient/memory` forgets them. A previous missed appointment informs subsequent slot ranking. |
+| City intelligence | Aggregates enrolled cases by district. Cohorts under 50 and reported barrier categories under 50 are suppressed in the program summary. At five or more observed campaign outcomes, a miss rate of 25% or higher triggers a review and a new proposal when feasible. |
+| Resources | Ranks compatible slots for the patient and the existing voice tools. For campaigns it compares mobile clinics, longer clinic hours and community-center screening. It ranks feasible options by estimated bookings and then by cost. The estimate uses synthetic barrier counts and an explicit assumption in `campaigns.py`. |
+| Follow-up | Delivers invitations and reminders to the simulated patient inbox. Consent and case status are checked again at delivery. Clinic events are deduplicated. Completion closes the case, and a missed visit asks the resident to choose again. |
+
+The five coordination agents use deterministic policies and database-backed tools. Rufaydah and Rafeed retain the existing conversational voice integration. The rehearsal uses an in-app delivery adapter and simulated Sehhaty and ride references.
+
+## Run the service
+
+Set the existing service secrets shown in `.env.example` plus a separate `AOUN_CLINIC_KEY`. Set `AOUN_DEMO_MODE=1` to load the 1,200-person synthetic cohort. An optional `AOUN_DEMO_NOW` freezes the Riyadh clock for rehearsals. Leave it empty for reminders that advance with real time.
+
+```sh
+uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+Set `AOUN_DATABASE_URL` to a PostgreSQL database for the deployment. When it is omitted, the service uses `AOUN_DB_PATH` for SQLite. Setup adds coordination tables alongside the existing care records. A PostgreSQL transaction-level advisory lock serializes pilot writes across processes. Multiple API instances can share the same database. Before a larger deployment, measure throughput and replace this pilot-wide lock with row-level locks.
+
+To run the same acceptance cases against PostgreSQL, set `AOUN_TEST_POSTGRES_URL` to a disposable test database and run `python -m pytest -q`. The suite creates an isolated schema per PostgreSQL case. The included GitHub Actions job provisions PostgreSQL 16 for this check.
+
+| Caller | Routes |
+|---|---|
+| Patient bearer token | `POST /v2/patient/options`, `POST /v2/patient/confirm`, `GET /v2/patient/inbox`, `DELETE /v2/patient/memory`. The existing `GET /patient/plan` returns the booked slot and ride. |
+| Ministry staff session | `GET /v2/ministry/districts`, `GET /v2/ministry/campaigns`, `POST /v2/ministry/districts/{district}/proposals`, `POST /v2/ministry/campaigns/{id}/approval`, `GET /v2/ministry/campaigns/{id}`. The existing board can approve the recommended alternative. |
+| Clinic credential | `POST /v2/clinic/events` with `X-Clinic-Key`, an event ID, booking ID, and `missed` or `completed`. Results entered by the assigned doctor also close the matching screening. |
+| Operations credential | `POST /v2/demo/1042` issues a synthetic patient token in demo mode. `POST /v2/operations/cases/{id}/review` and `GET /v2/operations/trace/{id}` expose individual decisions to authorized operators. |
+
+## Existing voice and interface routes
 
 | Route | Who calls it | What it does |
 |---|---|---|

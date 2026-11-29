@@ -336,11 +336,14 @@ def add_results(rid: str, body: ResultsIn, request: Request, doc=Depends(current
                       (rid_, rid, doc["facility"], doc["id"], "lab", body.screening, v.test_key, v.value.strip(), t[3],
                        _flag(body.screening, v.test_key, v.value.strip()), vault.encrypt(f"{t[1]}|{t[2]}"),
                        vault.encrypt(f"{body.summary}|{body.summary}") if body.summary else None, _now().date().isoformat(), "aoun"))
-        c.execute("""UPDATE bookings SET status = 'attended' WHERE status = 'confirmed' AND case_id IN
-                     (SELECT id FROM cases WHERE resident_id = ?) AND slot_id IN (SELECT id FROM slots WHERE doctor_id = ?)""",
-                  (rid, doc["id"]))
-        c.execute("UPDATE cases SET status = 'completed' WHERE resident_id = ? AND screening = ? AND status = 'booked'",
-                  (rid, body.screening))
+        # A lab result verifies only the matching screening with this clinician.
+        from .coordination.followup import clinic_outcome
+        from .coordination.common import clock
+        matched = c.execute("""SELECT b.id FROM bookings b JOIN cases sc ON sc.id=b.case_id JOIN slots s ON s.id=b.slot_id
+                               WHERE b.status='confirmed' AND sc.resident_id=? AND sc.screening=? AND s.doctor_id=?""",
+                            (rid,body.screening,doc["id"])).fetchall()
+        for booking in matched:
+            clinic_outcome(c,"result-"+booking["id"],booking["id"],"completed",clock(request.app.state.settings))
         _log(c, rid, doc["id"], "added_result")
         dist = c.execute("SELECT district FROM residents WHERE id = ?", (rid,)).fetchone()["district"]
         link.record(c, dist, "result")

@@ -150,13 +150,15 @@ def seed_activity_demo(db) -> None:
             for (kind, detail), n in agg.items():
                 rows.append((new_id("act"), d, kind, detail, n, at))
     with db.tx() as c:
+        if c.execute("SELECT id FROM activity LIMIT 1").fetchone():
+            return
         c.executemany("INSERT INTO activity VALUES (?,?,?,?,?,?)", rows)
 
 
 def seed_interventions(db) -> None:
-    if db.one("SELECT COUNT(*) AS n FROM interventions")["n"]:
-        return
     with db.tx() as c:
+        if c.execute("SELECT id FROM interventions LIMIT 1").fetchone():
+            return
         for d, k in DEFAULT_IV.items():
             c.execute("INSERT INTO interventions (id,district,kind,status,created_at) VALUES (?,?,?,?,?)",
                       (new_id("iv"), d, k, "proposed", _now().isoformat()))
@@ -199,7 +201,7 @@ def apply_intervention(c, request: Request, iv) -> int:
                              f"{day.isoformat()}T{t}:00+03:00", 2, int(f["wheelchair"]), 1, "center",
                              int(catalog.doctor(doc)["gender"] == "f"), 1, f["lat"], f["lon"], fid, doc))
     for r in rows:
-        c.execute("INSERT OR IGNORE INTO slots VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", r)
+        c.execute("INSERT INTO slots VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING", r)
     return len(rows)
 
 
@@ -261,7 +263,7 @@ def patient_router(current_patient) -> APIRouter:
         db = request.app.state.db
         g, a = _small(body.game), _small(body.avatar, 2000)
         with db.tx() as c:
-            c.execute("INSERT OR IGNORE INTO app_state (resident_id) VALUES (?)", (p["id"],))
+            c.execute("INSERT INTO app_state (resident_id) VALUES (?) ON CONFLICT DO NOTHING", (p["id"],))
             if g is not None:
                 c.execute("UPDATE app_state SET game = ?, updated_at = ? WHERE resident_id = ?", (g, _now().isoformat(), p["id"]))
             if a is not None:

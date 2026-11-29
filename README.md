@@ -6,6 +6,10 @@
 
 agentX hackathon · Ministry of Health track (early screening in neighbourhoods).
 
+## عون 2.0 backend rehearsal
+
+Run `python rehearse.py` from `backend/` after installing the backend requirements. The rehearsal follows patient #1042 from an invitation to a verified screening and compares campaign options for Al-Yarmouk. The branch includes the integrated patient, clinician and Ministry API contracts. [Backend setup and judging scenarios](backend/README.md)
+
 ## The four parts
 
 | Part | Where | What it does |

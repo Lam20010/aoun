@@ -1417,9 +1417,15 @@ class AounMinistry extends Component {
       const x = h.city === "الرياض" ? byAr[h.name] : null;
       if (!x) return;
       if (!h.__base) h.__base = { screened: h.screened, added: h.added, early: h.early, barrier: h.barrier };
-      const b = h.__base, extra = x.booked + x.results;
+      const b = h.__base, extra = x.results;
       h.screened = Math.min(h.elig, b.screened + extra); h.added = b.added + extra; h.early = b.early + x.early;
-      h.late = h.elig - h.screened; h.pct = Math.round(h.screened / h.elig * 100);
+      if (x.screening_program) {
+        const program = x.screening_program;
+        h.elig = program.overdue + program.booked + program.completed;
+        h.screened = program.completed;
+        h.added = program.completed;
+      }
+      h.late = h.elig - h.screened; h.pct = (h.elig ? Math.round(h.screened / h.elig * 100) : 0);
       const top = Object.entries(x.barriers).sort((p, q) => q[1] - p[1])[0];
       h.barrier = top && top[1] >= 3 ? top[0] : b.barrier;
       h.live = x;

@@ -28,20 +28,28 @@ class StartCallIn(BaseModel):
     conversation_id: str | None = Field(default=None, min_length=6, max_length=100, pattern=r"^[A-Za-z0-9_\-]+$")
 
 
-def _open_session(request: Request, case_id: str, voice: Voice, conversation_id: str | None):
+def _open_session(request: Request, body: StartCallIn):
     db = request.app.state.db
     st = request.app.state.settings
-    row = db.one("""SELECT c.id, c.status, c.due, c.screening, r.district, r.language, r.phone_enc, r.contact_permission
-                    FROM cases c JOIN residents r ON r.id = c.resident_id WHERE c.id = ?""", case_id)
-    if row is None:
-        raise HTTPException(404, "case_not_found")
-    if not row["contact_permission"]:
-        raise HTTPException(409, "contact_not_permitted")
-    if not row["due"] or row["status"] in ("booked", "completed", "closed"):
-        raise HTTPException(409, "case_not_eligible_for_outreach")
+    case_id, voice, conversation_id = body.case_id, body.voice, body.conversation_id
     now = datetime.now(timezone.utc)
     call_id = new_id("call")
     with db.tx() as c:
+        row = c.execute("""SELECT sc.*, r.district, r.language, r.phone_enc, r.contact_permission
+                           FROM cases sc JOIN residents r ON r.id=sc.resident_id WHERE sc.id=?""", (case_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "case_not_found")
+        if not row["contact_permission"]:
+            raise HTTPException(409, "contact_not_permitted")
+        demo_now = datetime.fromisoformat(st.demo_now) if st.demo_now else now.astimezone(RIYADH)
+        if not row["due"] or row["status"] != "open" or row["due_date"] > demo_now.date().isoformat():
+            raise HTTPException(409, "case_not_eligible_for_outreach")
+        phone = request.app.state.vault.decrypt(row["phone_enc"])
+        if not body.dry_run:
+            if phone == "SIMULATED":
+                raise HTTPException(409, "synthetic_contact")
+            if not (st.elevenlabs_api_key and st.phone_number_id):
+                raise HTTPException(503, "outbound_calling_not_configured")
         c.execute("""INSERT INTO call_sessions (id, conv_hash, case_id, agent, language, created_at, expires_at)
                      VALUES (?,?,?,?,?,?,?)""",
                   (call_id, hash_token(conversation_id) if conversation_id else None, case_id, voice.value, row["language"], now.isoformat(),
@@ -49,16 +57,14 @@ def _open_session(request: Request, case_id: str, voice: Voice, conversation_id:
         link.record_case(c, case_id, "contacted")
         c.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?)",
                   (new_id("ev"), case_id, None, "call_started", "admin", voice.value, now.isoformat()))
-        demo_now = datetime.fromisoformat(st.demo_now) if st.demo_now else now.astimezone(RIYADH)
         place_hold(c, call_id, case_id, row["district"], row["screening"], demo_now)
-    return call_id, row
+    return call_id, row, phone
 
 
 @router.post("/calls")
 def start_call(body: StartCallIn, request: Request):
     st = request.app.state.settings
-    call_id, row = _open_session(request, body.case_id, body.voice, body.conversation_id)
-    phone = request.app.state.vault.decrypt(row["phone_enc"])
+    call_id, row, phone = _open_session(request, body)
     agent_id = st.agent_rafeed if body.voice == Voice.rafeed else st.agent_rufaida
 
     if body.dry_run:
@@ -66,8 +72,6 @@ def start_call(body: StartCallIn, request: Request):
         return {"call_id": call_id, "language": row["language"],
                 "to": mask_phone(phone), "dry_run": True}
 
-    if not (st.elevenlabs_api_key and st.phone_number_id):
-        raise HTTPException(503, "outbound_calling_not_configured")
     payload = {
         "agent_id": agent_id,
         "agent_phone_number_id": st.phone_number_id,

@@ -16,6 +16,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from .coordination.common import clock
+from .coordination.individual import booking_followup
 from . import catalog, link, sehhaty
 from .translate import localize
 from .security import hash_token, new_id, secrets_token
@@ -117,7 +119,12 @@ def plan_for_case(db, case_id: str, call_id: str | None = None) -> dict:
         """SELECT p.* FROM call_plans p JOIN call_sessions s ON s.id = p.call_id
            WHERE s.case_id = ? ORDER BY s.created_at DESC LIMIT 1""", case_id)
     ride = _ride_view(plan, slot) if plan else None
-    if ride and ride["mode"] == "car":
+    if confirmed and ride is None:
+        support = db.one("""SELECT sr.kind,sr.status FROM support_requests sr JOIN bookings b ON b.id=sr.booking_id
+                            WHERE b.case_id=? AND b.status='confirmed'""", case_id)
+        if support and support["kind"] == "car":
+            ride = {"mode":"car", "party":"alone", "pickup_minutes":30, "status":support["status"]}
+    if plan and ride and ride["mode"] == "car":
         ride["pickup_minutes"] = plan["pickup_minutes"] or 30
     case = db.one("SELECT screening, status, resident_id FROM cases WHERE id = ?", case_id)
     scr = catalog.SCREENINGS.get(case["screening"], {})
@@ -225,6 +232,7 @@ def demo_patient(body: DemoIn, request: Request):
                    "2027-06-30" if prof["insurer"] else None))
         c.execute("INSERT INTO cases (id,resident_id,screening,due,due_date,cohort_entry) VALUES (?,?,?,?,?,?)",
                   (cid, rid, "diabetes", 1, "2026-10-20", "2026-10-20"))
+        c.execute("INSERT INTO screening_program VALUES (?,?)", (cid, _now().isoformat()))
         c.execute("INSERT INTO patient_tokens VALUES (?,?,?)", (hash_token(token), rid, _now().isoformat()))
         seed_history(c, vault, rid)
     return {"token": token, "patient": rid}
@@ -281,6 +289,9 @@ def set_calls(body: CallsIn, request: Request, p=Depends(current_patient)):
     the app still works and the chat assistant still answers when they open it."""
     with request.app.state.db.tx() as c:
         c.execute("UPDATE residents SET contact_permission = ? WHERE id = ?", (int(body.on), p["id"]))
+        if not body.on:
+            c.execute("""UPDATE outreach SET status='cancelled' WHERE status='pending'
+                         AND case_id IN (SELECT id FROM cases WHERE resident_id=?)""", (p["id"],))
     return {"calls_ok": body.on}
 
 
@@ -339,14 +350,21 @@ def slots(request: Request, days: int = 14, female: bool = False, district: str 
 def book(body: BookIn, request: Request, p=Depends(current_patient)):
     """Book or move the appointment. The old place goes back to the pool in the same transaction."""
     db = request.app.state.db
-    case = open_case(db, p["id"])
+    now = clock(request.app.state.settings)
     with db.tx() as c:
+        case = open_case(db, p["id"])
+        if case is None or case["status"] not in ("open", "booked") or not case["due"]:
+            raise HTTPException(409, "screening_not_open")
         slot = c.execute("SELECT * FROM slots WHERE id = ?", (body.slot_id,)).fetchone()
         if slot is None or slot["district"] not in catalog.DISTRICTS or slot["screening"] not in (case["screening"], "general"):
             raise HTTPException(404, "slot_not_found")
+        old = c.execute("SELECT * FROM bookings WHERE case_id = ? AND status = 'confirmed'", (case["id"],)).fetchone()
+        if old is not None and old["slot_id"] == body.slot_id:
+            return plan_for_case(db, case["id"])
+        if datetime.fromisoformat(slot["start_local"]) <= now:
+            raise HTTPException(409, "slot_in_past")
         if c.execute("UPDATE slots SET remaining = remaining - 1 WHERE id = ? AND remaining > 0", (slot["id"],)).rowcount != 1:
             raise HTTPException(409, "slot_taken")
-        old = c.execute("SELECT * FROM bookings WHERE case_id = ? AND status = 'confirmed'", (case["id"],)).fetchone()
         if old is not None:
             c.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (old["id"],))
             c.execute("UPDATE slots SET remaining = remaining + 1 WHERE id = ?", (old["slot_id"],))
@@ -359,6 +377,7 @@ def book(body: BookIn, request: Request, p=Depends(current_patient)):
         c.execute("UPDATE cases SET status = 'booked' WHERE id = ?", (case["id"],))
         c.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?)",
                   (new_id("ev"), case["id"], bid, "booking_confirmed" if old is None else "booking_moved", "app", None, _now().isoformat()))
+        booking_followup(c, case["id"], bid, slot["start_local"], clock(request.app.state.settings))
         if old is None:
             link.record(c, p["district"], "booked")
     return plan_for_case(db, case["id"])
@@ -375,6 +394,7 @@ def cancel(request: Request, p=Depends(current_patient)):
         c.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (old["id"],))
         c.execute("UPDATE slots SET remaining = remaining + 1 WHERE id = ?", (old["slot_id"],))
         c.execute("UPDATE cases SET status = 'open' WHERE id = ?", (case["id"],))
+        c.execute("UPDATE outreach SET status='cancelled' WHERE booking_id=? AND status='pending'", (old["id"],))
         link.record(c, p["district"], "cancelled")
     return plan_for_case(db, case["id"])
 

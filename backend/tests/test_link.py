@@ -1,4 +1,6 @@
 """The app, the doctor portal and the Ministry board share one source: what happens in one shows in the others."""
+import re
+
 from tests.test_platform import ADMIN, book_first, c, doctor, patient  # noqa: F401  (fixture re-used)
 
 
@@ -29,7 +31,11 @@ def test_booking_and_doctor_result_reach_the_ministry_without_any_person(c):
     assert d["booked"] >= 1
     assert any(f["kind"] == "booked" for f in live["feed"])
     text = str(live)
-    assert me["patient"] not in text and "966" not in text
+    # A timestamp or opaque intervention ID may contain the digits 966.
+    # Check resident identifiers and full phone formats anywhere in the response.
+    assert me["patient"] not in text
+    assert re.search(r"(?<![0-9])(?:\+?9665[0-9]{8}|05[0-9]{8})(?![0-9])", text) is None
+    assert all(field not in text for field in ("phone_enc", "phone_masked", "resident_id", "case_id"))
 
     D = doctor(c, plan["slot"]["doctor"]["id"])
     c.post(f"/doctor/api/patients/{me['patient']}/results", json={"screening": "diabetes", "values": [{"test_key": "hba1c", "value": "7.4"}]}, headers=D)

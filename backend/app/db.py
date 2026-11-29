@@ -1,15 +1,8 @@
-"""SQLite storage. One file shared by the API (and later the worker).
-
-Only what the service needs is stored: no names, no national IDs, phone numbers encrypted,
-refusal reasons as fixed codes, and no call transcripts at all.
-"""
-import sqlite3
-import threading
-from contextlib import contextmanager
+"""Shared care records and first-generation fixture compatibility."""
+from .storage import Database
 
 SCHEMA = """
-PRAGMA journal_mode=WAL;
-PRAGMA foreign_keys=ON;
+
 
 CREATE TABLE IF NOT EXISTS residents (
     id TEXT PRIMARY KEY,
@@ -55,6 +48,20 @@ CREATE TABLE IF NOT EXISTS slots (
     doctor_id TEXT                       -- the doctor who sees the person (see catalog.DOCTORS)
 );
 
+CREATE TABLE IF NOT EXISTS call_sessions (
+    id TEXT PRIMARY KEY,
+    conv_hash TEXT UNIQUE,               -- SHA-256 of the ElevenLabs conversation id this call is bound to
+    case_id TEXT NOT NULL REFERENCES cases(id),
+    agent TEXT NOT NULL,
+    language TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',  -- active | ended
+    outcome TEXT,                        -- booked | refused | no_answer | later | opted_out | ended
+    tool_calls INTEGER NOT NULL DEFAULT 0,
+    distance_km REAL                     -- only this is kept from a shared location; coordinates are discarded
+);
+
 CREATE TABLE IF NOT EXISTS holds (
     id TEXT PRIMARY KEY,
     call_id TEXT NOT NULL UNIQUE REFERENCES call_sessions(id),
@@ -69,20 +76,6 @@ CREATE TABLE IF NOT EXISTS location_links (
     call_id TEXT NOT NULL REFERENCES call_sessions(id),
     expires_at TEXT NOT NULL,
     used INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS call_sessions (
-    id TEXT PRIMARY KEY,
-    conv_hash TEXT UNIQUE,               -- SHA-256 of the ElevenLabs conversation id this call is bound to
-    case_id TEXT NOT NULL REFERENCES cases(id),
-    agent TEXT NOT NULL,
-    language TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active',  -- active | ended
-    outcome TEXT,                        -- booked | refused | no_answer | later | opted_out | ended
-    tool_calls INTEGER NOT NULL DEFAULT 0,
-    distance_km REAL                     -- only this is kept from a shared location; coordinates are discarded
 );
 
 CREATE TABLE IF NOT EXISTS offers (
@@ -292,36 +285,6 @@ CREATE TABLE IF NOT EXISTS walks (
 """
 
 
-class Database:
-    def __init__(self, path: str):
-        self.path = path
-        self._lock = threading.RLock()
-        self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
-        self.conn.row_factory = sqlite3.Row
-        self.conn.executescript(SCHEMA)
-
-    @contextmanager
-    def tx(self):
-        """A write transaction that takes the database write lock up front (BEGIN IMMEDIATE),
-        so two calls racing for the last place cannot both succeed."""
-        with self._lock:
-            self.conn.execute("BEGIN IMMEDIATE")
-            try:
-                yield self.conn
-                self.conn.execute("COMMIT")
-            except Exception:
-                self.conn.execute("ROLLBACK")
-                raise
-
-    def one(self, sql: str, *args):
-        with self._lock:
-            return self.conn.execute(sql, args).fetchone()
-
-    def all(self, sql: str, *args):
-        with self._lock:
-            return self.conn.execute(sql, args).fetchall()
-
-
 # Fictional demo data, matching the starter workbook's shape (R01-R05, S01-S06).
 # Replace with the real workbook import when it is ready.
 DEMO_RESIDENTS = [
@@ -422,9 +385,9 @@ def generated_slots(start_day: str, days: int = 21) -> list[tuple]:
 
 
 def seed_demo(db: Database, vault, start_day: str = "2026-11-27") -> None:
-    if db.one("SELECT COUNT(*) AS n FROM residents")["n"]:
-        return
     with db.tx() as c:
+        if c.execute("SELECT id FROM residents LIMIT 1").fetchone():
+            return
         for rid, dist, age, lang, phone, ok in DEMO_RESIDENTS:
             c.execute("INSERT INTO residents (id,district,age_band,language,phone_enc,contact_permission) VALUES (?,?,?,?,?,?)",
                       (rid, dist, age, lang, vault.encrypt(phone), ok))
