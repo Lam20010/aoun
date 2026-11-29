@@ -66,6 +66,17 @@ People holding the app are never booked by the simulation. Moving the clock forw
 | `GET /v2/patient/journey` | Patient | Where the referral stands: `due`, `invited`, `booked`, `missed`, `completed`, with the current and last visit (including the ride) |
 | `GET /v2/patient/memory` | Patient | The preferences the behavioral agent keeps, if allowed |
 
+### Sehhaty-style services (`app/services.py`)
+
+| Route | What |
+|---|---|
+| `GET/POST /patient/vitals` | Readings of blood pressure, sugar (fasting or random), weight (BMI from the last height) and waist, each flagged against common adult ranges; values out of range are refused |
+| `GET /patient/vaccines`, `POST /patient/vaccines/book`, `POST /patient/vaccines/bookings/{id}/cancel` | Record, what is due, and the next free morning time at the person's health center |
+| `GET/POST /patient/consults`, `POST /patient/consults/{id}/cancel` | Free video visits with the doctors of the person's center; one open visit at a time; a taken time is never offered twice |
+| `GET /patient/leaves` | Sick leaves. Medical reports come from `/patient/records` |
+
+Each demo person gets invented readings, doses and a sick leave when created.
+
 ### The clinic side (doctor portal → «العيادة»)
 
 | Route | Who | What |
@@ -267,7 +278,7 @@ pip install -r requirements.txt
 cp .env.example .env   # fill in the values, then:
 set -a; source .env; set +a
 uvicorn app.main:create_app --factory --port 8000
-python -m pytest -q     # 106 tests
+python -m pytest -q     # 114 tests
 ```
 
 ## Deploy on Render

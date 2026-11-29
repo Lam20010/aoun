@@ -34,6 +34,7 @@ class Database:
         self.postgres = path.startswith(("postgresql://", "postgres://"))
         schema += Path(__file__).with_name("coordination").joinpath("schema.sql").read_text()
         schema += Path(__file__).with_name("coordination").joinpath("intelligence.sql").read_text()
+        schema += Path(__file__).with_name("services.sql").read_text()
         if self.postgres:
             self.conn = PostgresConnection(path)
             with self.tx() as c:

@@ -252,6 +252,9 @@ def demo_patient(body: DemoIn, request: Request):
         c.execute("INSERT INTO screening_program VALUES (?,?)", (cid, _now().isoformat()))
         c.execute("INSERT INTO patient_tokens VALUES (?,?,?)", (hash_token(token), rid, _now().isoformat()))
         seed_history(c, vault, rid)
+        from .services import seed as seed_services
+        from .coordination.common import clock as services_clock
+        seed_services(c, rid, services_clock(request.app.state.settings).date())
         # A new referral from Sehhaty: the eligibility agent reviews it now, so the follow-up agent's invitation
         # reaches the app on the next coordination cycle instead of waiting for the batch.
         from .coordination.individual import identify

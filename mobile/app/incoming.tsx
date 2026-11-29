@@ -8,7 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../src/i18n';
 import { useApp } from '../src/store';
-import { C } from '../src/theme';
+import { C, themed } from '../src/theme';
 import { AounLogo } from '../src/ui/AounLogo';
 import { Avatar } from '../src/ui/Avatar';
 import { Icon, ICON } from '../src/ui/Icon';
@@ -116,7 +116,7 @@ export default function Incoming() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   root: { flex: 1, alignItems: 'center', paddingHorizontal: 24 },
   caller: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   portrait: { justifyContent: 'center', alignItems: 'center', marginTop: 22, marginBottom: 16 },
@@ -125,4 +125,4 @@ const s = StyleSheet.create({
   face: { borderRadius: 150, overflow: 'hidden', backgroundColor: '#D8EDF7', borderWidth: 3, borderColor: '#98C6DC' },
   actions: { width: '100%', maxWidth: 360, justifyContent: 'space-around' },
   action: { alignItems: 'center', gap: 8, minWidth: 92 },
-});
+}));

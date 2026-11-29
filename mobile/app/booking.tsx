@@ -9,7 +9,7 @@ import { Icon, ICON } from '../src/ui/Icon';
 import { Button, Card, Pill, Row, Txt } from '../src/ui/kit';
 import { useReadable } from '../src/ui/useReadable';
 import { HScroll } from '../src/ui/HScroll';
-import { C, R } from '../src/theme';
+import { C, R, themed, scheme } from '../src/theme';
 import { useT, when } from '../src/i18n';
 import { useApp } from '../src/store';
 import { api, ApiError, refresh } from '../src/api';
@@ -29,13 +29,14 @@ const local = (s: Slot) => new Date(new Date(s.iso).getTime() + 3 * 3600000);
 const placeOf = (s: Slot): Place => s.kind === 'mobile_clinic' ? 'mobile' : s.kind === 'home_visit' ? 'home'
   : s.facility_kind === 'hospital' ? 'hospital' : s.facility_kind === 'private_clinic' || s.facility_kind === 'private_hospital' ? 'private' : 'phc';
 const KIND_ICON: Record<Place, string> = { any: ICON.pin, phc: ICON.plus, hospital: 'M4 21V5h10v16M14 9h6v12M8 9h2M8 13h2M8 17h2M7 3h4', mobile: ICON.car, home: ICON.home, private: ICON.shield };
-const KIND_BG: Record<Place, string> = { any: C.mintSoft, phc: C.mintSoft, hospital: '#162837', mobile: '#372C15', home: C.yellow, private: '#372915' };
+const kindBg = (k: Place) => ({ any: C.mintSoft, phc: C.mintSoft, home: C.yellow,
+  hospital: scheme === 'dark' ? '#162837' : '#E6EEF7', mobile: scheme === 'dark' ? '#372C15' : '#FFF3DC', private: scheme === 'dark' ? '#372915' : '#FBEFE3' })[k];
 const km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * 0.91) * 111;
 const BASE: F = { area: 'mine', place: 'any', facility: null, time: 'any', days: 'any', cost: 'any', female: false, wheelchair: false, sort: 'soon' };
 
 export default function Booking() {
   const { t, lang, locale, pick } = useT();
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const { T } = useT();
   const insets = useSafeAreaInsets();
   const me = useApp((s) => s.me);
   const [districts, setDistricts] = useState<{ key: string; ar: string; en: string }[]>([]);
@@ -222,7 +223,7 @@ export default function Booking() {
         return (
           <Card key={sl.id} onPress={busy ? undefined : () => book(sl)} style={{ gap: 10 }}>
             <Row gap={12} style={{ alignItems: 'flex-start' }}>
-              <View style={[s.kind, { backgroundColor: KIND_BG[pl] }]}><Icon d={KIND_ICON[pl]} size={20} color={C.dark} /></View>
+              <View style={[s.kind, { backgroundColor: kindBg(pl) }]}><Icon d={KIND_ICON[pl]} size={20} color={C.dark} /></View>
               <View style={{ flex: 1, gap: 3 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Txt size={20} weight="800" color={C.teal}>{when(sl.iso, locale, { hour: 'numeric', minute: '2-digit' })}</Txt>
@@ -292,7 +293,7 @@ export default function Booking() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 12, minHeight: 60 },
   badge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.teal, paddingHorizontal: 5, justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: R.pill, borderWidth: 1.5, paddingVertical: 8, paddingHorizontal: 14 },
@@ -308,4 +309,4 @@ const s = StyleSheet.create({
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
   radioIn: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.teal },
   toggles: { backgroundColor: C.card, borderRadius: 16, padding: 12, gap: 10 },
-});
+}));

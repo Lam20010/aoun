@@ -3,6 +3,8 @@
 // quick activities, collect coins, and build the district: houses, a park, a pharmacy, a clinic.
 // One daily task is real: "complete a health step" is done when the person's appointment is confirmed.
 // The same game, in a short calm mode, is «وقت الإبرة؟»: something to do with your hands while waiting.
+import { tx, type Lang } from '../i18n';
+import { useApp } from '../store';
 
 export interface Game {
   pts: number; done: Record<string, boolean>; up: Record<string, boolean>; plots: Record<string, string>;
@@ -89,7 +91,7 @@ export interface Scene {
 }
 const LAYOUT: Record<string, string> = { '0,0': 'my', '1,0': 'clinic0', '2,0': 'nasser', '0,1': 'umfahad', '1,1': 'latifa', '2,1': 'plotA', '0,2': 'salman', '1,2': 'plotB', '2,2': 'plotC' };
 
-export function buildScene(g: Game, lang: 'ar' | 'en'): Scene {
+export function buildScene(g: Game, lang: Lang): Scene {
   const unlocked = level(g) >= 5;
   const a = 27, ox = 196, oy = 372, P = (x: number, y: number): Pt => [ox + (x - y) * a, oy + (x + y) * a / 2];
   const pt = (q: Pt[]) => q.map((v) => v[0].toFixed(1) + ',' + v[1].toFixed(1)).join(' ');
@@ -113,7 +115,7 @@ export function buildScene(g: Game, lang: 'ar' | 'en'): Scene {
     S.lines.push({ x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], c: '#FFFFFF', w: 1.6, dash: '6 6' }); S.lines.push({ x1: p3[0], y1: p3[1], x2: p4[0], y2: p4[1], c: '#FFFFFF', w: 1.6, dash: '6 6' }); });
   const houseDeco = (FL: (u: number, v: number) => Pt, FR: (u: number, v: number) => Pt) => {
     poly([FL(0.38, 0), FL(0.62, 0), FL(0.62, 0.55), FL(0.38, 0.55)], '#7A5434'); poly([FR(0.3, 0.45), FR(0.65, 0.45), FR(0.65, 0.78), FR(0.3, 0.78)], '#59C2F9'); };
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const T = (ar: string, en: string) => tx(lang, ar, en, useApp.getState().voice === 'm');
   const blocks = Object.keys(LAYOUT).sort((p, q) => { const [a1, b1] = p.split(',').map(Number), [a2, b2] = q.split(',').map(Number); return (a1 + b1) - (a2 + b2); });
   blocks.forEach((key) => {
     const [bx, by] = key.split(',').map(Number), x0 = bx * 3, y0 = by * 3, kind = LAYOUT[key];

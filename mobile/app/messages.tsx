@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View 
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, ICON } from '../src/ui/Icon';
-import { Button, Card, Circle, Row, Txt } from '../src/ui/kit';
+import { Button, Card, Circle, Row, Txt, useInputFont } from '../src/ui/kit';
 import { useReadable } from '../src/ui/useReadable';
 import { C, R } from '../src/theme';
 import { useT, when } from '../src/i18n';
@@ -14,6 +14,7 @@ type Doc = { id: string; name_ar: string; name_en: string; specialty_ar: string;
 
 /** A private thread with the doctor the person booked with. Messages are encrypted on the server. */
 export default function Messages() {
+  const inputFont = useInputFont();
   const { t, rtl, locale, pick } = useT();
   const insets = useSafeAreaInsets();
   const [docs, setDocs] = useState<Doc[] | null>(null);
@@ -97,7 +98,7 @@ export default function Messages() {
           </ScrollView>
           <Row style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 10 }}>
             <TextInput value={draft} onChangeText={setDraft} placeholder={t('typeMessage')} placeholderTextColor={C.muted} multiline maxLength={2000}
-              style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.card, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }} />
+              style={[inputFont, { flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.card, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }]} />
             <Pressable onPress={send} disabled={sending || !draft.trim()} accessibilityRole="button" accessibilityLabel={t('send')}>
               <Circle size={46} bg={draft.trim() ? C.mint : C.line}><Icon d={rtl ? ICON.arrowLeft : 'M5 12h14M13 6l6 6-6 6'} color={C.dark} /></Circle>
             </Pressable>

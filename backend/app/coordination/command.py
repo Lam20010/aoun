@@ -49,11 +49,11 @@ ACTION_AR = {
     "confirm_booking": "تأكيد حجز", "diagnose_gap": "تشخيص فجوة", "rank_campaigns": "ترتيب الخيارات",
     "execute_approved_campaign": "تنفيذ حملة معتمدة", "close_campaign": "إغلاق حملة", "review_outcomes": "مراجعة النتائج",
     "dispatch": "إرسال", "clinic_outcome": "تقرير العيادة", "interpret_turn": "فهم رسالة", "decline": "إغلاق بطلب الشخص",
-    "callback": "طلب اتصال من ممرضة", "nurse_callback": "اتصال ممرضة", "close_referral": "إغلاق الإحالة", "demo_simulation": "محاكاة تجريبية",
+    "callback": "طلب اتصال من ممرضة", "nurse_callback": "اتصال ممرضة", "outbound_call": "اتصال هاتفي من رفيدة/رفيد", "close_referral": "إغلاق الإحالة", "demo_simulation": "محاكاة تجريبية",
 }
 REASON_AR = {
     "synthetic_residents_answered": "سكان افتراضيون ردّوا على الدعوات",
-    "reached": "تم الاتصال", "no_answer": "لم يرد", "patient_declined": "بطلب الشخص",
+    "placed": "تم الاتصال", "dry_run": "مخطط (بدون مزود اتصال)", "reached": "تم الاتصال", "no_answer": "لم يرد", "patient_declined": "بطلب الشخص",
     "eligible": "مستحق", "not_due": "غير مستحق بعد", "contact_declined": "لا إذن تواصل", "completed": "مكتمل",
     "booked": "محجوز", "resident_preferences": "تفضيلات محفوظة بإذن", "this_visit_only": "لهذه الزيارة فقط",
     "matched_capacity": "وُجدت مواعيد", "no_matching_capacity": "لا مواعيد مطابقة", "patient_accepted": "وافق الشخص",

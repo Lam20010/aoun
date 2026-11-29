@@ -7,15 +7,16 @@ import { StatusBar } from 'expo-status-bar';
 import { AounLogo } from '../src/ui/AounLogo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, ICON } from '../src/ui/Icon';
-import { Circle, Row, Txt } from '../src/ui/kit';
+import { Circle, Row, Txt, useInputFont } from '../src/ui/kit';
 import { Orb } from '../src/ui/Orb';
-import { C, GRAD } from '../src/theme';
+import { C, GRAD, themed } from '../src/theme';
 import { useT, when } from '../src/i18n';
 import { useApp } from '../src/store';
 import { planRows } from '../src/data/plan';
 import { useAgentSession } from '../src/voice/AgentSession';
 
 export default function Call() {
+  const inputFont = useInputFont();
   const { t, rtl, lang, locale, pick } = useT();
   const insets = useSafeAreaInsets();
   const session = useAgentSession();
@@ -98,7 +99,7 @@ export default function Call() {
         {typing ? (
           <Row style={s.inputRow}>
             <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={send} autoFocus placeholder={t('typeReply')} placeholderTextColor="rgba(255,255,255,.5)"
-              style={[s.input, { textAlign: rtl ? 'right' : 'left' }]} returnKeyType="send" />
+              style={[inputFont, [s.input, { textAlign: rtl ? 'right' : 'left' }]]} returnKeyType="send" />
             <Pressable onPress={send} accessibilityRole="button"><Circle size={44} bg={C.mint}><Icon d={ICON.arrowLeft} color={C.dark} /></Circle></Pressable>
           </Row>
         ) : (
@@ -117,7 +118,7 @@ export default function Call() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   top: { justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 10 },
   topBtn: { paddingVertical: 6, paddingHorizontal: 4 },
   avatar: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: 'rgba(255,255,255,.6)' },
@@ -127,4 +128,4 @@ const s = StyleSheet.create({
   bottom: { justifyContent: 'space-between', paddingHorizontal: 26, paddingTop: 10 },
   inputRow: { paddingHorizontal: 16, paddingTop: 8 },
   input: { flex: 1, height: 46, borderRadius: 23, paddingHorizontal: 16, color: C.white, backgroundColor: 'rgba(255,255,255,.14)', fontSize: 16 },
-});
+}));

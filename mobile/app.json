@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#002336",
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -17,7 +17,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "sa.aoun.demo",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "عون يستخدم المايك عشان تكلّمين رُفيدة بصوتك. ما يُحفظ صوتك.",
+        "NSMicrophoneUsageDescription": "عون يستخدم المايكروفون عشان تكلّم المساعد بصوتك. ما يُحفظ صوتك.",
         "NSLocationWhenInUseUsageDescription": "عون يستخدم موقعك مرة وحدة عشان يرتّب لك أقرب مكان. ما تُحفظ إحداثياتك.",
         "UIBackgroundModes": [
           "audio"
@@ -46,7 +46,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "عون يستخدم المايك عشان تكلّمين رُفيدة بصوتك. ما يُحفظ صوتك."
+          "microphonePermission": "عون يستخدم المايكروفون عشان تكلّم المساعد بصوتك. ما يُحفظ صوتك."
         }
       ],
       [

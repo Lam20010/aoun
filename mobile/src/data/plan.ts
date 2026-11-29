@@ -1,6 +1,6 @@
 // The rows shown for a plan (home card, plan screen, call), in the app language.
 import { Linking, Platform } from 'react-native';
-import { when, type Key, type Lang } from '../i18n';
+import { langInfo, when, type Key, type Lang } from '../i18n';
 import type { Plan, Slot } from '../types';
 import { ICON } from '../ui/Icon';
 
@@ -36,7 +36,7 @@ export function planRows(p: Plan, t: T, pick: Pick, lang: Lang): Row[] {
 
 export function pickupTime(iso: string, minutes: number, lang: Lang): string {
   const d = new Date(new Date(iso).getTime() - minutes * 60000);
-  return d.toLocaleTimeString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
+  return d.toLocaleTimeString(lang === 'ar' ? 'ar-SA-u-nu-latn' : langInfo(lang).locale, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
 }
 
 export function slotWhen(s: Slot, locale: string) {

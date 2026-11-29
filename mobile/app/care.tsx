@@ -15,7 +15,7 @@ import type { Records, Walks } from '../src/types';
 
 export default function Care() {
   const { t, lang, locale, pick } = useT();
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const { T } = useT();
   const plan = useApp((s) => s.plan);
   const [walks, setWalks] = useState<Walks | null>(null);
   const [rec, setRec] = useState<Records | null>(null);

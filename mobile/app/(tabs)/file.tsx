@@ -6,14 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, ICON } from '../../src/ui/Icon';
 import { Card, Circle, Row, Txt } from '../../src/ui/kit';
 import { useReadable } from '../../src/ui/useReadable';
-import { C } from '../../src/theme';
+import { C, themed, GRAD, tile } from '../../src/theme';
 import { useT } from '../../src/i18n';
 import { useApp } from '../../src/store';
 import { demoFirstName } from '../../src/data/profile';
 
 export default function MyFile() {
   const { t, rtl, lang } = useT();
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const { T } = useT();
   const insets = useSafeAreaInsets();
   const me = useApp((s) => s.me);
   const voice = useApp((s) => s.voice);
@@ -53,7 +53,7 @@ export default function MyFile() {
 
       {/* care plan banner */}
       <Pressable onPress={() => router.push('/care')} accessibilityRole="button">
-        <LinearGradient colors={['#002336', '#1574AD']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
+        <LinearGradient colors={GRAD.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
           <Row gap={6}><Txt size={20} weight="800" color={C.white}>{t('carePlan')}</Txt><Icon d={go} size={18} color="#59C2F9" /></Row>
           <Txt size={14} color="#D6EEFC">{t('carePlanSub')}</Txt>
         </LinearGradient>
@@ -65,7 +65,7 @@ export default function MyFile() {
           <Pressable key={x.k} style={{ flex: 1 }} onPress={() => router.push(x.to as never)} accessibilityRole="button">
             <Card style={s.tile}>
               <Txt size={15} weight="800" lines={2}>{x.title}</Txt>
-              <Circle size={46} bg={x.bg} style={{ alignSelf: rtl ? 'flex-start' : 'flex-end' }}><Icon d={x.icon} size={22} color={x.ink} /></Circle>
+              <Circle size={46} bg={tile(x.bg, x.ink)[0]} style={{ alignSelf: rtl ? 'flex-start' : 'flex-end' }}><Icon d={x.icon} size={22} color={tile(x.bg, x.ink)[1]} /></Circle>
             </Card>
           </Pressable>
         ))}
@@ -76,7 +76,7 @@ export default function MyFile() {
         {rows.map((x, i) => (
           <Pressable key={x.k} onPress={() => router.push(x.to as never)} accessibilityRole="button" style={[s.row, i < rows.length - 1 && s.rowLine]}>
             <Row gap={12}>
-              <Circle size={40} bg="#0F2638"><Icon d={x.icon} size={18} color={C.teal} /></Circle>
+              <Circle size={40} bg={tile("#0F2638", C.teal)[0]}><Icon d={x.icon} size={18} color={C.teal} /></Circle>
               <Txt size={16} weight="600" style={{ flex: 1 }}>{x.title}</Txt>
               <Icon d={go} size={18} color={C.muted} />
             </Row>
@@ -87,10 +87,10 @@ export default function MyFile() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   initial: { width: 52, height: 52, borderRadius: 14, backgroundColor: C.teal, alignItems: 'center', justifyContent: 'center' },
   plan: { borderRadius: 22, padding: 20, gap: 6 },
   tile: { minHeight: 130, justifyContent: 'space-between', gap: 10 },
   row: { paddingVertical: 12 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: C.line },
-});
+}));

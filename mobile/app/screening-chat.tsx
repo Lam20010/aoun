@@ -6,9 +6,10 @@ import { useT, when } from '../src/i18n';
 import { useApp } from '../src/store';
 import { C } from '../src/theme';
 import { Screen } from '../src/ui/Screen';
-import { Button, Card, Row, Txt } from '../src/ui/kit';
+import { Button, Card, Row, Txt, useInputFont } from '../src/ui/kit';
 
 export default function ScreeningChat() {
+  const inputFont = useInputFont();
   const { lang, locale, rtl } = useT();
   const ar = lang === 'ar';
   const caseId = useApp(s => s.me?.case_id);
@@ -60,7 +61,7 @@ export default function ScreeningChat() {
       <Txt>{ar ? 'وش يساعدك تحضرين موعد الفحص؟' : 'What would help you attend your screening?'}</Txt>
       <TextInput multiline maxLength={1200} value={text} onChangeText={setText}
         placeholder={ar ? 'مثلاً، أحتاج موعد بعد الدوام وتوصيل' : 'For example, I need an evening visit and a ride'}
-        style={{ minHeight: 70, backgroundColor: C.bg, borderRadius: 12, padding: 12, textAlign: rtl ? 'right' : 'left', color: C.ink }} />
+        style={[inputFont, { minHeight: 70, backgroundColor: C.bg, borderRadius: 12, padding: 12, textAlign: rtl ? 'right' : 'left', color: C.ink }]} />
       <Row><Txt size={14} style={{ flex: 1 }}>{ar ? 'احفظي تفضيلاتي للمواعيد القادمة' : 'Remember my scheduling preferences'}</Txt>
         <Switch value={remember} onValueChange={setRemember} /></Row>
       <Button title={busy ? '…' : (ar ? 'إرسال' : 'Send')} onPress={() => { void send(); }} />

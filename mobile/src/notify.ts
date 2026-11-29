@@ -1,7 +1,7 @@
 // Local reminders on the phone: medicines at their times, and the appointment the day before.
 // Nothing is sent to a push server; the text shows only the medicine name the doctor wrote.
 import * as Notifications from 'expo-notifications';
-import { t, type Lang } from './i18n';
+import { langInfo, t, type Lang } from './i18n';
 import type { Med, Plan } from './types';
 
 Notifications.setNotificationHandler({
@@ -49,7 +49,7 @@ export async function scheduleAll(meds: Med[], plan: Plan | null, lang: Lang): P
     const at = new Date(new Date(plan.slot.iso).getTime() - 24 * 3600 * 1000);
     if (at.getTime() > Date.now()) {
       const place = lang === 'ar' ? plan.slot.center_ar : plan.slot.center_en ?? plan.slot.center_ar;
-      const whenTxt = new Date(plan.slot.iso).toLocaleTimeString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
+      const whenTxt = new Date(plan.slot.iso).toLocaleTimeString(lang === 'ar' ? 'ar-SA-u-nu-latn' : langInfo(lang).locale, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
       await Notifications.scheduleNotificationAsync({
         content: { title: t(lang, 'apptReminderTitle'), body: t(lang, 'apptReminderBody', { when: whenTxt, place }) },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },

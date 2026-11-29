@@ -59,7 +59,8 @@
       "tools": [
         "get_appointment",
         "confirm_booking",
-        "coordinate_turn", "record_barrier",
+        "coordinate_turn",
+        "record_barrier",
         "send_location_link",
         "get_solutions",
         "request_transport",
@@ -89,7 +90,8 @@
       "tools": [
         "get_appointment",
         "confirm_booking",
-        "coordinate_turn", "record_barrier",
+        "coordinate_turn",
+        "record_barrier",
         "send_location_link",
         "get_solutions",
         "request_transport",
@@ -125,6 +127,9 @@
         "start_call",
         "end_call",
         "language_detection"
+      ],
+      "built_in_tools": [
+        "skip_turn"
       ]
     },
     {
@@ -152,6 +157,9 @@
         "start_call",
         "end_call",
         "language_detection"
+      ],
+      "built_in_tools": [
+        "skip_turn"
       ]
     }
   ],

@@ -99,6 +99,8 @@ every screen follow. They can also pick it in settings. Arabic and Urdu read rig
 - **«شكل رفيدة»** (`app/avatar.tsx`): hair or hijab, ghutra or shemagh, beard, skin, expression, glasses and colours.
 - **«أنا معك»** (`app/assistant.tsx`): everything the assistant can open; tap the assistant's face on the bar.
 - **«رسائل عون»** (`app/inbox.tsx`): what the 2.0 follow-up agent delivered: invitations, Ministry campaigns in the district, reminders, and a new invitation after a missed visit. Each message leads to the next step.
+- **Services** like Sehhaty, from the grid on home: «القراءات الحيوية» (`app/vitals.tsx`: blood pressure, sugar, weight with BMI, waist; add a reading; the server flags it against common adult ranges and a very high blood pressure tells the person to call 997), «اللقاحات» (`app/vaccines.tsx`: due now, book at the health center, record), «استشارة مرئية» (`app/consult.tsx`: free video visit with a doctor of the person's center), «الإجازات والتقارير» (`app/leaves.tsx`).
+- **Look:** the logo files are `assets/logo-light.png` (blue) and `assets/logo-dark.png` (white); `src/theme.ts` holds both colour sets and `themed()` rebuilds style sheets per theme. The font is IBM Plex Sans Arabic (`@expo-google-fonts/ibm-plex-sans-arabic`); Hindi and Bengali use the phone's font. Words for the new screens are in `src/i18n.extra.ts` in all 7 languages.
 - **«رتّبي موعدك»** (`app/offers.tsx`): the person picks a reason and what helps; the server's behavioral and resource agents return up to three real times (never the one just missed). Nothing is booked until the person confirms. Preferences are saved only with «احفظي تفضيلاتي», and Settings shows them and erases them.
 
 ## Home, booking and the assistant

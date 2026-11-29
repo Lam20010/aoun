@@ -20,7 +20,7 @@ export function Screen({ title, children }: { title: string; children: ReactNode
           <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('back')} hitSlop={8}>
             <Circle size={42}><Icon d={rtl ? ICON.chevronRight : ICON.chevronLeft} /></Circle>
           </Pressable>
-          <Txt size={26} weight="800" style={{ flex: 1 }} lines={1}>{title}</Txt>
+          <Txt size={28} weight="700" style={{ flex: 1 }} lines={1}>{title}</Txt>
         </Row>
         {children}
       </ScrollView>

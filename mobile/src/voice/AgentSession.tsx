@@ -56,6 +56,17 @@ function Inner({ children }: { children: ReactNode }) {
 
   const [active, setActive] = useState<AgentDef | null>(null);
   const [status, setStatus] = useState<SessionStatus>('idle');
+  // A message typed before the assistant has connected waits here and is sent the moment she connects.
+  const queued = useRef<string[]>([]);
+  const statusNow = useRef<SessionStatus>('idle');
+  useEffect(() => {
+    statusNow.current = status;
+    if (status === 'connected') {
+      const waiting = queued.current.splice(0);
+      for (const text of waiting) { try { convRef.current.sendUserMessage(text); } catch {} }
+    }
+    if (status === 'idle' || status === 'error') queued.current = [];
+  }, [status]);
   const [muted, setMutedState] = useState(false);
   const [lastReply, setLastReply] = useState('');
   const [planShown, setPlanShown] = useState(false);
@@ -207,8 +218,16 @@ function Inner({ children }: { children: ReactNode }) {
           if (act && k) void syncPlan(k, act === 'confirmPlan');
         },
         onDisconnect: () => { if (my === runId.current) finish(); },
-        onError: (msg) => { console.warn('[agent]', key, msg); },
+        onError: (msg) => {
+          console.warn('[agent]', key, msg);
+          // A failure before she connects ends the attempt, so the bar shows it and hands-free can retry.
+          if (my === runId.current && statusNow.current !== 'connected') { try { convRef.current.endSession(); } catch {} clearServer(); setStatus('error'); }
+        },
       });
+      // A connection that never completes is treated the same way.
+      setTimeout(() => {
+        if (my === runId.current && statusNow.current === 'connecting') { try { convRef.current.endSession(); } catch {} clearServer(); setStatus('error'); }
+      }, 20000);
     } catch (e) {
       console.warn('[agent] could not start', key, e);
       if (my === runId.current) { clearServer(); setStatus('error'); setActive(def); }
@@ -219,6 +238,7 @@ function Inner({ children }: { children: ReactNode }) {
 
   const send = useCallback((text: string) => {
     useApp.getState().addLine({ who: 'u', text });
+    if (statusNow.current !== 'connected') { queued.current.push(text); return; }
     try { convRef.current.sendUserMessage(text); } catch {}
   }, []);
 

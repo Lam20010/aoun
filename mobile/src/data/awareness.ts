@@ -1,6 +1,7 @@
 // «توعية»: short, plain awareness cards. The person's own screening comes first. General guidance only;
 // the doctor decides what is right for each person.
-import type { Lang } from '../i18n';
+import { tx, type Lang } from '../i18n';
+import { useApp } from '../store';
 
 export interface Tip { key: string; screening?: string; c: string; ink: string; icon: string; tag: [string, string]; title: [string, string]; facts: [string, string][] }
 
@@ -41,4 +42,4 @@ export function tipsFor(screening: string | undefined): Tip[] {
   const mine = TIPS.filter((x) => x.screening === screening);
   return [...mine, ...TIPS.filter((x) => x.screening !== screening)];
 }
-export const L = (pair: [string, string], lang: Lang) => (lang === 'ar' ? pair[0] : pair[1]);
+export const L = (pair: [string, string], lang: Lang) => tx(lang, pair[0], pair[1], useApp.getState().voice === 'm');

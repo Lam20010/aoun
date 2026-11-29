@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, ICON } from '../../src/ui/Icon';
 import { Button, Card, Circle, Pill, Row, Segments, Txt } from '../../src/ui/kit';
 import { useReadable } from '../../src/ui/useReadable';
-import { C } from '../../src/theme';
+import { C, themed } from '../../src/theme';
 import { useT, when } from '../../src/i18n';
 import { useApp } from '../../src/store';
 import { api, refresh } from '../../src/api';
@@ -15,7 +15,7 @@ import type { Records } from '../../src/types';
 
 export default function Appointments() {
   const { t, lang, locale, pick } = useT();
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const { T } = useT();
   const insets = useSafeAreaInsets();
   const plan = useApp((s) => s.plan);
   const me = useApp((s) => s.me);
@@ -49,7 +49,7 @@ export default function Appointments() {
 
   const empty = (title: string, sub: string) => (
     <View style={s.empty}>
-      <Circle size={120} bg="#0F2638"><Icon d={ICON.calendar} size={48} color={C.teal} width={1.6} /></Circle>
+      <Circle size={120} bg={C.mintSoft}><Icon d={ICON.calendar} size={48} color={C.teal} width={1.6} /></Circle>
       <Txt size={19} weight="800" center>{title}</Txt>
       <Txt size={14} color={C.inkSoft} center>{sub}</Txt>
       <View style={{ alignSelf: 'stretch', gap: 8, marginTop: 6 }}>
@@ -108,7 +108,7 @@ export default function Appointments() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   empty: { alignItems: 'center', gap: 10, paddingTop: 20 },
   dash: { borderTopWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(14,46,69,.2)', marginVertical: 6 },
-});
+}));

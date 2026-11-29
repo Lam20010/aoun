@@ -5,8 +5,8 @@ import { useApp } from '../store';
 
 export interface AvF { hair: string; hairC: string; skin: string; bg: string; outfit: string; expr: string; clip: boolean; glasses: boolean }
 export interface AvM { head: string; hairC: string; skin: string; bg: string; beard: string; expr: string; glasses: boolean }
-export const AVF: AvF = { hair: 'long', hairC: '#3B2418', skin: '#F7DCC8', bg: '#2E7AA0', outfit: '#5795CD', expr: 'happy', clip: true, glasses: false };
-export const AVM: AvM = { head: 'ghutra', hairC: '#1E1A18', skin: '#DCEEF7', bg: '#2E7AA0', beard: 'none', expr: 'happy', glasses: false };
+export const AVF: AvF = { hair: 'long', hairC: '#3B2418', skin: '#F7DCC8', bg: '#6C8CBF', outfit: '#5795CD', expr: 'happy', clip: true, glasses: false };
+export const AVM: AvM = { head: 'ghutra', hairC: '#1E1A18', skin: '#DCEEF7', bg: '#6C8CBF', beard: 'none', expr: 'happy', glasses: false };
 
 const FACE_F = 'M30 46 C30 33 38 28 50 28 C62 28 70 33 70 46 L70 57 C70 71 61 80 50 80 C39 80 30 71 30 57 Z';
 const FACE_M = 'M29 56 C29 42 38 34 50 34 C62 34 71 42 71 56 C71 70 62 80 50 80 C38 80 29 70 29 56 Z';

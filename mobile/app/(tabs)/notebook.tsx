@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, ICON } from '../../src/ui/Icon';
 import { Button, Card, Circle, Pill, Row, Segments, Txt, flagTone } from '../../src/ui/kit';
 import { useReadable } from '../../src/ui/useReadable';
-import { C, GRAD, R } from '../../src/theme';
+import { C, GRAD, R, themed } from '../../src/theme';
 import { useT, when, type Key } from '../../src/i18n';
 import { useApp } from '../../src/store';
 import { api } from '../../src/api';
@@ -115,8 +115,8 @@ export default function Notebook() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   head: { borderRadius: R.card, padding: 18, gap: 4 },
   bar: { width: 20, height: 4, borderRadius: 2 },
   row: { paddingVertical: 14 },
-});
+}));

@@ -11,7 +11,7 @@ const SCREENS: Record<string, string> = {
   home: '/home', notebook: '/notebook', results: '/notebook?seg=results', preferences: '/notebook?seg=prefs',
   family: '/family', settings: '/settings', map: '/map', game: '/game', needle: '/game?mode=calm', walk: '/walk', care: '/care', avatar: '/avatar', plan: '/plan',
   booking: '/booking', record: '/record', medicines: '/meds', messages: '/messages',
-  appointments: '/appointments', wellbeing: '/wellbeing', file: '/file', inbox: '/inbox', offers: '/offers',
+  appointments: '/appointments', wellbeing: '/wellbeing', file: '/file', inbox: '/inbox', offers: '/offers', vitals: '/vitals', vaccines: '/vaccines', consult: '/consult', leaves: '/leaves', reports: '/leaves?seg=reports',
 };
 const LANG_CODES: Lang[] = ['ar', 'en', 'ur', 'hi', 'bn', 'fil', 'id'];
 
@@ -32,7 +32,7 @@ export const appTools: Record<string, Tool> = {
   // The agent only names the topic; nothing that is read is sent to it.
   read_screen: async ({ what }, ctx) => {
     const topic = (READ_TOPICS as readonly string[]).includes(String(what)) ? (what as Topic) : 'screen';
-    const go: Partial<Record<Topic, string>> = { plan: '/plan', results: '/notebook?seg=results', diagnoses: '/record', record: '/record', messages: '/messages', medicines: '/meds' };
+    const go: Partial<Record<Topic, string>> = { plan: '/plan', results: '/notebook?seg=results', diagnoses: '/record', record: '/record', messages: '/messages', medicines: '/meds', vitals: '/vitals', vaccines: '/vaccines' };
     if (go[topic]) router.navigate(go[topic] as never);
     const lang = useApp.getState().lang;
     let lines: string[] = [];

@@ -19,7 +19,7 @@ const GOAL = 30;
 
 export default function Walk() {
   const { lang, locale } = useT();
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const { T } = useT();
   const plan = useApp((s) => s.plan);
   const voice = useApp((s) => s.voice);
   const [route, setRoute] = useState<Route | null>(null);

@@ -1,6 +1,8 @@
 // Every word the app shows, in the 7 languages the agents speak. The app follows the language the
 // person speaks (see voice/detectLang.ts) or picks in settings. Arabic and Urdu read right to left.
 import { useApp } from './store';
+import { EXTRA } from './i18n.extra';
+import { AR_M, FILL, TR } from './i18n.inline';
 
 export type Lang = 'ar' | 'en' | 'ur' | 'hi' | 'bn' | 'fil' | 'id';
 export const LANGS: { key: Lang; label: string; rtl: boolean; locale: string; speech: string }[] = [
@@ -13,7 +15,7 @@ export const LANGS: { key: Lang; label: string; rtl: boolean; locale: string; sp
   { key: 'id', label: 'Indonesia', rtl: false, locale: 'id-ID', speech: 'id-ID' },
 ];
 
-const ar = {
+const arBase = {
   wName: 'الاسم', wId: 'رقم الهوية', wPhone: 'الجوال', wReady: 'حسابك جاهز من «صحتي»، بدون أي تسجيل.', wSafe: 'بياناتك مشفّرة، وما تُشارك مع أحد', wEnter: 'الدخول إلى عون', assistantMenu: 'كل اللي أقدر أسويه لك',
   home: 'الرئيسية', notebook: 'دفتري', meds: 'أدويتي', back: 'رجوع', settings: 'الإعدادات', soon: 'قريبًا', soonBody: 'نشتغل على هالصفحة.',
   send: 'إرسال', cancel: 'إلغاء', confirm: 'تأكيد', loading: 'لحظة…', retry: 'جرّبي مرة ثانية', offline: 'ما قدرنا نوصل لعون. تأكّدي من النت.',
@@ -68,10 +70,12 @@ const ar = {
   takeAt: 'المواعيد', fromPlace: 'من {place}', openIn: 'افتحي في', tripTitle: 'المشوار',
   apptReminderTitle: 'موعدك بكرة', apptReminderBody: '{when} في {place}', companion: 'المرافق', companionNote: 'يوصله التذكير بس، ونتايجك لك أنتِ.',
 };
+const ar = { ...arBase, ...EXTRA.ar };
 type Dict = typeof ar;
 export type Key = keyof Dict;
 
 const en: Dict = {
+  ...EXTRA.en,
   wName: 'Name', wId: 'ID number', wPhone: 'Mobile', wReady: 'Your account is ready from Sehhaty. No sign-up needed.', wSafe: 'Your details are encrypted and never shared', wEnter: 'Enter Aoun', assistantMenu: 'Everything I can do for you',
   home: 'Home', notebook: 'Notebook', meds: 'Medicines', back: 'Back', settings: 'Settings', soon: 'Coming soon', soonBody: 'We are working on this page.',
   send: 'Send', cancel: 'Cancel', confirm: 'Confirm', loading: 'One moment…', retry: 'Try again', offline: 'Could not reach Aoun. Check your connection.',
@@ -129,6 +133,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  ...EXTRA.ur,
   home: 'ہوم', notebook: 'میری نوٹ بک', meds: 'میری دوائیں', back: 'واپس', settings: 'ترتیبات', soon: 'جلد آ رہا ہے', soonBody: 'ہم اس صفحے پر کام کر رہے ہیں۔',
   send: 'بھیجیں', cancel: 'منسوخ', confirm: 'تصدیق', loading: 'ایک لمحہ…', retry: 'دوبارہ کوشش کریں', offline: 'عون سے رابطہ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔',
   hello: 'السلام علیکم', confirmed: 'اپوائنٹمنٹ کنفرم', pending: 'تصدیق کا انتظار', noBooking: 'ابھی کوئی اپوائنٹمنٹ نہیں', viewPlan: 'وزٹ پلان دیکھیں',
@@ -163,6 +168,7 @@ const ur: Dict = {
 
 const hi: Dict = {
   ...en,
+  ...EXTRA.hi,
   home: 'होम', notebook: 'मेरी नोटबुक', meds: 'मेरी दवाइयाँ', back: 'वापस', settings: 'सेटिंग्स', send: 'भेजें', cancel: 'रद्द करें', confirm: 'पुष्टि करें',
   loading: 'एक पल…', retry: 'फिर कोशिश करें', offline: 'औन से संपर्क नहीं हो पाया। इंटरनेट जाँचें।',
   hello: 'नमस्ते', confirmed: 'अपॉइंटमेंट पक्की', pending: 'पुष्टि बाकी', noBooking: 'अभी कोई अपॉइंटमेंट नहीं', viewPlan: 'विज़िट प्लान देखें',
@@ -184,6 +190,7 @@ const hi: Dict = {
 
 const bn: Dict = {
   ...en,
+  ...EXTRA.bn,
   home: 'হোম', notebook: 'আমার নোটবুক', meds: 'আমার ওষুধ', back: 'ফিরে যান', settings: 'সেটিংস', send: 'পাঠান', cancel: 'বাতিল', confirm: 'নিশ্চিত করুন',
   loading: 'এক মুহূর্ত…', retry: 'আবার চেষ্টা করুন', offline: 'আউনের সাথে যোগাযোগ হয়নি। ইন্টারনেট দেখুন।',
   hello: 'আসসালামু আলাইকুম', confirmed: 'অ্যাপয়েন্টমেন্ট নিশ্চিত', pending: 'নিশ্চিতকরণের অপেক্ষায়', noBooking: 'এখনও কোনো অ্যাপয়েন্টমেন্ট নেই', viewPlan: 'ভিজিট পরিকল্পনা দেখুন',
@@ -205,6 +212,7 @@ const bn: Dict = {
 
 const fil: Dict = {
   ...en,
+  ...EXTRA.fil,
   home: 'Home', notebook: 'Notebook ko', meds: 'Mga gamot ko', back: 'Bumalik', settings: 'Settings', send: 'Ipadala', cancel: 'Kanselahin', confirm: 'Kumpirmahin',
   loading: 'Sandali lang…', retry: 'Subukan ulit', offline: 'Hindi maabot ang Aoun. Tingnan ang internet.',
   hello: 'Kumusta', confirmed: 'Kumpirmado ang appointment', pending: 'Hinihintay ang kumpirmasyon', noBooking: 'Wala pang appointment', viewPlan: 'Tingnan ang plano',
@@ -226,6 +234,7 @@ const fil: Dict = {
 
 const id: Dict = {
   ...en,
+  ...EXTRA.id,
   home: 'Beranda', notebook: 'Catatan saya', meds: 'Obat saya', back: 'Kembali', settings: 'Pengaturan', send: 'Kirim', cancel: 'Batal', confirm: 'Konfirmasi',
   loading: 'Sebentar…', retry: 'Coba lagi', offline: 'Tidak bisa terhubung ke Aoun. Periksa internet.',
   hello: 'Halo', confirmed: 'Janji temu dikonfirmasi', pending: 'Menunggu konfirmasi', noBooking: 'Belum ada janji temu', viewPlan: 'Lihat rencana kunjungan',
@@ -246,11 +255,48 @@ const id: Dict = {
 };
 
 const S: Record<Lang, Dict> = { ar, en, ur, hi, bn, fil, id };
+// Fill entries the other five languages still had in English.
+(['ur', 'hi', 'bn', 'fil', 'id'] as Lang[]).forEach((l, i) => {
+  const d = S[l] as Record<string, string>;
+  for (const [k, v] of Object.entries(FILL)) if (!d[k] || d[k] === (en as Record<string, string>)[k]) d[k] = v[i];
+});
 
-export function t(lang: Lang, key: Key, vars?: Record<string, string | number>): string {
+export function t(lang: Lang, key: Key, vars?: Record<string, string | number>, male = false): string {
   let s: string = (S[lang] ?? en)[key] ?? en[key];
+  if (male && key !== 'female' && key !== 'male') s = masculine(lang, s);
   if (vars) for (const k of Object.keys(vars)) s = s.split('{' + k + '}').join(String(vars[k]));
   return s;
+}
+
+// ---- Text written on a screen in Arabic and English (T('…', '…')), in every app language and both genders ----
+const OTHER: Lang[] = ['ur', 'hi', 'bn', 'fil', 'id'];
+type Pat = { re: RegExp; key: string };
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const patterns = (keys: string[]): Pat[] => keys.filter((k) => /\{\d\}/.test(k))
+  .map((k) => ({ key: k, re: new RegExp('^' + k.split(/\{\d\}/).map(esc).join('([\\s\\S]+?)') + '$') }));
+const TR_PATS = patterns(Object.keys(TR));
+const AR_PATS = patterns(Object.keys(AR_M));
+const fill = (tpl: string, vals: string[]) => tpl.replace(/\{(\d)\}/g, (_m, i) => vals[Number(i)] ?? '');
+function lookup<V>(table: Record<string, V>, pats: Pat[], text: string): { v: V; vals: string[] } | null {
+  if (text in table) return { v: table[text], vals: [] };
+  for (const p of pats) { const m = text.match(p.re); if (m) return { v: table[p.key], vals: m.slice(1) }; }
+  return null;
+}
+/** The masculine form of Arabic text, and رفيد for رُفيدة in the other languages. */
+export function masculine(lang: Lang, text: string): string {
+  if (lang === 'ar') { const hit = lookup(AR_M, AR_PATS, text); return hit ? fill(hit.v, hit.vals) : text; }
+  if (lang === 'ur') return text.split('رفیدہ').join('رفید');
+  return text.replace(/Rufaydah|Rufaida/g, 'Rafeed');
+}
+/** Text a screen wrote in Arabic and English, in the app language (and the person's gender for Arabic). */
+export function tx(lang: Lang, ar: string, enText: string, male = false): string {
+  if (lang === 'ar') return male ? masculine('ar', ar) : ar;
+  let out = enText;
+  if (lang !== 'en') {
+    const hit = lookup(TR, TR_PATS, enText);
+    if (hit) out = fill(hit.v[OTHER.indexOf(lang)], hit.vals);
+  }
+  return male ? masculine(lang, out) : out;
 }
 
 export function langInfo(lang: Lang) {
@@ -266,10 +312,13 @@ export function pick<T extends Record<string, unknown>>(obj: T | null | undefine
 
 export function useT() {
   const lang = useApp((s) => s.lang);
+  // Gender of address follows the assistant the person chose: رُفيدة talks with women, رفيد with men.
+  const male = useApp((s) => s.voice === 'm');
   const info = langInfo(lang);
   return {
-    lang, rtl: info.rtl, locale: info.locale,
-    t: (key: Key, vars?: Record<string, string | number>) => t(lang, key, vars),
+    lang, rtl: info.rtl, locale: info.locale, male,
+    t: (key: Key, vars?: Record<string, string | number>) => t(lang, key, vars, male),
+    T: (ar: string, enText: string) => tx(lang, ar, enText, male),
     pick: <T extends Record<string, unknown>>(o: T | null | undefined, base: string) => pick(o, base, lang),
   };
 }

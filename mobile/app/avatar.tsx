@@ -19,7 +19,7 @@ const OUTFIT: Opt[] = [['#5795CD', 'الأصلي', 'Original'], ['#BAC94A', 'ز�
 
 export default function AvatarScreen() {
   const { lang } = useT();
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const { T } = useT();
   const voice = useApp((s) => s.voice);
   const av = useApp((s) => s.avatar);
   const set = useApp((s) => s.set);

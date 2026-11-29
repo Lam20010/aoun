@@ -22,7 +22,7 @@ export default function Family() {
 }
 
 function FamilyForm() {
-  const { t, lang } = useT();
+  const { t, lang, T } = useT();
   const me = useApp((s) => s.me);
   const companion = useApp((s) => s.plan?.prefs.includes('companion_reminders'));
   const [cat, setCat] = useState<Catalog | null>(null);
@@ -50,7 +50,7 @@ function FamilyForm() {
                   <Circle size={self ? 54 : 42} bg={self ? C.teal : C.mintSoft} style={{ borderWidth: 2, borderColor: self ? C.teal : C.mint }}>
                     <Icon d={ICON.people} size={17} color={self ? C.white : C.teal} />
                   </Circle>
-                  <Txt size={11} color={self ? C.teal : C.inkSoft} weight={self ? '700' : '500'}>{REL[gen[i]][lang === 'ar' ? 0 : 1]}</Txt>
+                  <Txt size={11} color={self ? C.teal : C.inkSoft} weight={self ? '700' : '500'}>{T(...REL[gen[i]])}</Txt>
                 </View>
               );
             })}

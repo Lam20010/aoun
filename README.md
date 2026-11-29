@@ -23,6 +23,7 @@ Run `python rehearse.py` from `backend/` after installing the backend requiremen
 - **App → «رتّبي موعدك».** The person picks what makes the visit hard (work hours, no ride, distance, worry…) and what helps (evening, ride, step-free). The agents offer up to three real times, never the one just missed, and the person confirms one. A nurse callback is offered when they are worried.
 - **App → Settings.** Shows the preferences the agents keep and erases them with one button.
 - **Doctor portal → «العيادة».** Clinic staff mark each visit at their center **attended** (closes the referral; counted on the Ministry board) or **missed** (the follow-up agent invites the person to choose a new time straight away). The same section handles nurse-callback requests from the district and the referral priority of the doctor's own patients.
+- **App → Sehhaty-style home and services.** The new عون logo next to the person's name (blue in light mode, white in dark), IBM Plex Sans Arabic (the Saudi government design-system font), light or dark following the phone with a switch in Settings, less text, and a services grid: appointments, arrange a visit, medical file, results, medicines, **vital signs**, **vaccinations**, **video visit**, **sick leaves and reports**, family, doctor messages and walking. All in the 7 app languages; the voice assistant can open each service.
 - **Web demo (`/app`).** The same «رسائل عون» and «رتّبي موعدك» screens, a bell and a home card, all on the live server with an invented person. A booking made there also replaces the scripted visit on the home card.
 
 **The whole loop, end to end:** a new referral is reviewed by the eligibility agent → the follow-up agent's invitation appears in the app → the person arranges a time → the clinic marks it missed → a new invitation appears → the person rebooks → the clinic marks it attended → the app says complete and the Ministry board counts it.
@@ -49,7 +50,7 @@ agents/              agent prompts (the source of truth for what each agent says
 backend/             FastAPI server: webhook tools for the agents, patient API, doctor portal, Ministry board
   README.md          the server in detail (privacy, every endpoint, the call step by step, deploy)
   board/             Ministry board source (Ministry.dc.html + live.js + ops.html) → build.py → app/static/ministry.html
-  tests/             106 tests: python -m pytest -q (from backend/)
+  tests/             114 tests: python -m pytest -q (from backend/)
 mobile/              Expo app (README.md inside: structure, adding an agent, building on a phone)
 brand/               the logo: SVG + PNG, light / dark / navy versions, app icon
 prototypes/          the three interfaces as single HTML files (open in any browser, no server needed)

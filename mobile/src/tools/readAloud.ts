@@ -1,16 +1,16 @@
 // What the assistant can read to the person, straight from their own data. The phone builds the lines
 // and speaks them with its own voice: the agent asks for a topic and never receives the contents.
 import { api } from '../api';
-import { t as tr, type Key, type Lang } from '../i18n';
+import { langInfo, t as tr, tx, type Key, type Lang } from '../i18n';
 import { useApp } from '../store';
 
-export const READ_TOPICS = ['screen', 'plan', 'results', 'diagnoses', 'messages', 'medicines', 'record', 'everything'] as const;
+export const READ_TOPICS = ['screen', 'plan', 'results', 'diagnoses', 'messages', 'medicines', 'vitals', 'vaccines', 'record', 'everything'] as const;
 export type Topic = typeof READ_TOPICS[number];
 
-const W = (lang: Lang, ar: string, en: string) => (lang === 'ar' ? ar : en);
+const W = (lang: Lang, ar: string, en: string) => tx(lang, ar, en, useApp.getState().voice === 'm');
 const pk = (o: Record<string, unknown> | null | undefined, k: string, lang: Lang) => String((o?.[`${k}_${lang === 'ar' ? 'ar' : 'en'}`] ?? o?.[`${k}_ar`]) ?? '');
 const flagText = (flag: string | null, lang: Lang) => tr(lang, (flag ?? 'normal') as Key);
-const day = (iso: string, lang: Lang) => new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-SA' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' });
+const day = (iso: string, lang: Lang) => new Date(iso).toLocaleDateString(langInfo(lang).locale, { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' });
 
 export async function linesFor(topic: Topic, lang: Lang): Promise<string[]> {
   const st = useApp.getState();
@@ -25,7 +25,7 @@ export async function linesFor(topic: Topic, lang: Lang): Promise<string[]> {
     const s = p.slot;
     return [
       W(lang, 'موعدك', 'Your appointment') + ': ' + (lang === 'ar' ? p.screening_ar : p.screening_en),
-      new Date(s.iso).toLocaleString(lang === 'ar' ? 'ar-SA' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }),
+      new Date(s.iso).toLocaleString(langInfo(lang).locale, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }),
       (lang === 'ar' ? s.center_ar : s.center_en ?? s.center_ar) + (s.doctor ? '، ' + pk(s.doctor as never, 'name', lang) : ''),
       s.cost ? (s.cost.free ? W(lang, 'مجاني عبر صحتي', 'Free through Sehhaty') : (lang === 'ar' ? s.cost.note_ar : s.cost.note_en)) : '',
     ].filter(Boolean);
@@ -53,6 +53,22 @@ export async function linesFor(topic: Topic, lang: Lang): Promise<string[]> {
     return act.length ? act.map((x) => [pk(x as never, 'name', lang), x.dose, x.times.join(W(lang, ' و ', ' and ')), x.with_food ? W(lang, 'مع الأكل', 'with food') : '',
       pk(x as never, 'instructions', lang)].filter(Boolean).join('، '))
       : [W(lang, 'ما عندك أدوية مسجّلة.', 'You have no medicines on record.')];
+  }
+  if (topic === 'vitals') {
+    const v = await api.vitals();
+    const label: Record<string, Key> = { bp: 'vBp', glucose: 'vGlucose', weight: 'vWeight', waist: 'vWaist' };
+    const unit: Record<string, string> = { bp: 'mmHg', glucose: 'mg/dL', weight: 'kg', waist: 'cm' };
+    const lines = Object.values(v.latest).filter(Boolean).map((x) => [tr(lang, label[x!.kind]),
+      (x!.kind === 'bp' ? `${Math.round(x!.v1)}/${Math.round(x!.v2 ?? 0)}` : String(x!.v1)) + ' ' + unit[x!.kind],
+      x!.flag ? (x!.flag === 'urgent' ? tr(lang, 'vVeryHigh') : flagText(x!.flag, lang)) : '', day(x!.taken_at, lang)].filter(Boolean).join('، '));
+    return lines.length ? lines : [tr(lang, 'vNone')];
+  }
+  if (topic === 'vaccines') {
+    const v = await api.vaccines();
+    const due = v.due.map((x) => tr(lang, 'xDue') + ': ' + pk(x as never, 'name', lang));
+    const booked = v.booked.map((x) => tr(lang, 'xBooked') + ': ' + pk(x as never, 'name', lang) + '، ' + day(x.start_local, lang));
+    const all = [...booked, ...due];
+    return all.length ? all : [tr(lang, 'xNone')];
   }
   return [];
 }

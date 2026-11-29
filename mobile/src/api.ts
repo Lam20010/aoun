@@ -70,6 +70,17 @@ export type Journey = {
   current?: Visit | null; last?: Visit | null; visits?: { missed: number; attended: number }; invitations?: number;
   callback_at?: string | null; now?: string;
 };
+// Sehhaty-style services.
+export type Flag = 'normal' | 'borderline' | 'high' | 'low' | 'urgent' | null;
+export type Vital = { id: string; kind: 'bp' | 'glucose' | 'weight' | 'waist'; v1: number; v2: number | null; context: 'fasting' | 'random' | null;
+  taken_at: string; source: 'me' | 'clinic'; flag: Flag; bmi?: number | null };
+export type VaccineDose = { code: string; name_ar: string; name_en: string; dose: number; given_at: string; place_ar: string; place_en: string };
+export type VaccineDue = { code: string; name_ar: string; name_en: string; last: string | null };
+export type VaccineBooking = { id: string; code: string; start_local: string; sehhaty_ref: string; name_ar: string; name_en: string; place_ar: string; place_en: string };
+export type ConsultDoctor = { id: string; name_ar: string; name_en: string; specialty_ar: string; specialty_en: string; gender: string; times: string[] };
+export type Consult = { id: string; start: string; status: string; sehhaty_ref: string; reason: string; reason_ar: string; reason_en: string;
+  doctor: Omit<ConsultDoctor, 'times'> };
+export type Leave = { id: string; ref: string; start: string; end: string; days: number; place_ar: string; place_en: string; doctor_ar: string; doctor_en: string };
 export type SavedPrefs = { saved: false } | { saved: true; barrier: Barrier; evening: boolean; ride: boolean; step_free: boolean; since: string };
 export const api = {
   intelligencePermissions: () => req<IntelligencePermissions>('/v2/patient/intelligence-permissions'),
@@ -89,6 +100,15 @@ export const api = {
   forgetPrefs: () => req<{ forgotten: boolean }>('/v2/patient/memory', { method: 'DELETE' }),
   /** The behavioral and resource agents: up to three real offers for these preferences (or the saved ones). */
   careOffers: (prefs?: CarePrefs) => req<{ options: CareOffer[]; next_action: string }>('/v2/patient/options', prefs ? { body: prefs } : { method: 'POST' }),
+  vitals: () => req<{ latest: Partial<Record<Vital['kind'], Vital>>; history: Vital[] }>('/patient/vitals'),
+  addVital: (body: { kind: Vital['kind']; v1: number; v2?: number; context?: 'fasting' | 'random' }) => req<Vital>('/patient/vitals', { body }),
+  vaccines: () => req<{ record: VaccineDose[]; due: VaccineDue[]; booked: VaccineBooking[] }>('/patient/vaccines'),
+  bookVaccine: (code: string) => req<{ id: string; start_local: string; sehhaty_ref: string }>('/patient/vaccines/book', { body: { code } }),
+  cancelVaccine: (id: string) => req('/patient/vaccines/bookings/' + encodeURIComponent(id) + '/cancel', { body: {} }),
+  consults: () => req<{ upcoming: Consult[]; past: Consult[]; doctors: ConsultDoctor[]; reasons: { code: string; ar: string; en: string }[] }>('/patient/consults'),
+  bookConsult: (doctor_id: string, start: string, reason: string) => req<Consult>('/patient/consults', { body: { doctor_id, start, reason } }),
+  cancelConsult: (id: string) => req('/patient/consults/' + encodeURIComponent(id) + '/cancel', { body: {} }),
+  leaves: () => req<{ leaves: Leave[] }>('/patient/leaves'),
   me: () => req<Me>('/patient/me'),
   catalog: () => req<Catalog>('/patient/catalog', { auth: false }),
   plan: () => req<Plan>('/patient/plan'),

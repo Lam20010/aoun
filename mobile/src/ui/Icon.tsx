@@ -1,3 +1,4 @@
+import { C } from '../theme';
 import Svg, { Path } from 'react-native-svg';
 
 // 24x24 stroke icons, the same paths as the prototype.
@@ -31,6 +32,11 @@ export const ICON = {
   close: 'M6 6l12 12M18 6L6 18',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  pulse: 'M3 12h4l2-5 4 10 2-5h6',
+  syringe: 'M18 2l4 4M17 7l3-3M19 9L8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5M9 11l4 4M5 19l-3 3M14 4l6 6',
+  video: 'M3 7h12v10H3zM15 10l6-3v10l-6-3',
+  leave: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4',
+  inbox: 'M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5',
   globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   text: 'M4 7V5h16v2M12 5v14M9 19h6',
   map: 'M9 4l6 2 6-2v14l-6 2-6-2-6 2V6zM9 4v14M15 6v14',
@@ -44,10 +50,10 @@ export const ICON = {
   tree: 'M12 21v-7M12 14c-3-1-5-3.5-5-6.5a5 5 0 0 1 10 0c0 3-2 5.5-5 6.5zM8 21h8',
 };
 
-export function Icon({ d, size = 20, color = '#F2F5F7', width = 1.8 }: { d: string; size?: number; color?: string; width?: number }) {
+export function Icon({ d, size = 20, color, width = 1.8 }: { d: string; size?: number; color?: string; width?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d={d} stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={d} stroke={color ?? C.ink} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

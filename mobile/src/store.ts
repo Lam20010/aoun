@@ -14,6 +14,10 @@ interface AppState {
   lang: Lang;
   voice: Voice;
   fontScale: 0 | 1 | 2;
+  /** light or dark: follow the phone, or the person's choice in settings */
+  theme: 'system' | 'light' | 'dark';
+  /** the in-app assistant listens while the app is open (needs the microphone) */
+  handsFree: boolean;
   remindersOn: boolean;
   me: Me | null;
   plan: Plan | null;
@@ -34,6 +38,8 @@ export const useApp = create<AppState>()(persist((set) => ({
   lang: 'ar',
   voice: 'f',
   fontScale: 0,
+  theme: 'system',
+  handsFree: true,  // she listens once the microphone is allowed; Settings or the bar turns it off
   remindersOn: false,
   me: null,
   plan: null,
@@ -48,5 +54,5 @@ export const useApp = create<AppState>()(persist((set) => ({
   // Kept on the phone only: settings and the last plan seen. Never what was said in a call.
   name: 'aoun-app',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ lang: s.lang, voice: s.voice, fontScale: s.fontScale, remindersOn: s.remindersOn, plan: s.plan, avatar: s.avatar, game: s.game, welcomed: s.welcomed }),
+  partialize: (s) => ({ lang: s.lang, voice: s.voice, fontScale: s.fontScale, theme: s.theme, handsFree: s.handsFree, remindersOn: s.remindersOn, plan: s.plan, avatar: s.avatar, game: s.game, welcomed: s.welcomed }),
 }));

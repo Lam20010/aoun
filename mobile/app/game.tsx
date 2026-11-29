@@ -9,7 +9,7 @@ import Svg, { Circle as SC, Ellipse, G, Line, Path, Polygon, Rect, Text as ST } 
 import { Icon, ICON } from '../src/ui/Icon';
 import { Avatar } from '../src/ui/Avatar';
 import { InkContext, Row, Txt } from '../src/ui/kit';
-import { C } from '../src/theme';
+import { C, themed } from '../src/theme';
 import { langInfo, useT } from '../src/i18n';
 import { useApp } from '../src/store';
 import { api, saveSoon } from '../src/api';
@@ -91,7 +91,7 @@ function DistrictGame({ calm }: { calm: boolean }) {
   const { lang } = useT();
   const L = lang === 'ar' ? 'ar' : 'en';
   const tx = (o: { ar: string; en: string }) => o[L];
-  const T = (ar: string, en: string) => (L === 'ar' ? ar : en);
+  const { T } = useT();
   const insets = useSafeAreaInsets();
   // The scene is drawn to the screen's real width (measured), so it fits on any phone or in a browser frame.
   const win = useWindowDimensions();
@@ -185,7 +185,7 @@ function DistrictGame({ calm }: { calm: boolean }) {
   const closeTask = () => { if (calm) return doCheer(); setTask(null); setMsg(won ? T('ساعدتِ جارك! حيّك صار أحسن.', 'You helped your neighbour!') : msg); };
   const closeAct = () => { if (calm) return doCheer(); setAct(null); };
 
-  const scene = useMemo(() => buildScene(g, L), [g, L]);
+  const scene = useMemo(() => buildScene(g, lang), [g, lang]);
   const lvl = level(g);
   const healthDone = !!plan?.confirmed;
   const dl = daily(g, healthDone);
@@ -425,7 +425,7 @@ function DistrictGame({ calm }: { calm: boolean }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   top: { position: 'absolute', left: 12, right: 12 },
   round: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,.92)', alignItems: 'center', justifyContent: 'center' },
   chip: { height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,.92)', paddingHorizontal: 12 },
@@ -453,4 +453,4 @@ const s = StyleSheet.create({
   target: { position: 'absolute', transform: [{ translateX: -52 }, { translateY: -48 }], borderWidth: 2, borderColor: '#FFF', backgroundColor: 'rgba(255,255,255,.15)', alignItems: 'center', justifyContent: 'center' },
   btn: { borderRadius: 999, paddingVertical: 13 },
   cheer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(243,248,251,.97)', alignItems: 'center', gap: 16, paddingHorizontal: 28 },
-});
+}));

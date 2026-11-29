@@ -34,7 +34,7 @@ export default function PlanScreen() {
     api.route('plan', 'driving').then(setDrive).catch(() => {});
     api.route('plan', 'transit').then(setTransitR).catch(() => {});
   }, [plan?.confirmed, slot?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const { T } = useT();
   const addToCalendar = async () => { try { await Linking.openURL(await api.calendarLink()); } catch { Alert.alert(t('offline')); } };
 
   useReadable(slot ? [when(slot.iso, locale), ...rows.map((r) => r.text)] : [t('noBooking')]);

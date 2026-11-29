@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '../src/ui/Avatar';
 import { Icon, ICON } from '../src/ui/Icon';
-import { Circle, Row, Txt } from '../src/ui/kit';
+import { Circle, Row, Txt, useInputFont } from '../src/ui/kit';
 import { C } from '../src/theme';
 import { useT } from '../src/i18n';
 import { useApp } from '../src/store';
@@ -13,8 +13,9 @@ import { appAssistant } from '../src/agents/appAssistant';
 import { useAgentSession } from '../src/voice/AgentSession';
 
 export default function Assistant() {
-  const { lang, rtl } = useT();
-  const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
+  const inputFont = useInputFont();
+  const { rtl } = useT();
+  const { T } = useT();
   const insets = useSafeAreaInsets();
   const voice = useApp((s) => s.voice);
   const session = useAgentSession();
@@ -26,8 +27,8 @@ export default function Assistant() {
   const send = () => {
     const v = draft.trim(); if (!v) return; setDraft('');
     router.back();
-    if (session.active?.key === appAssistant.key && session.status === 'connected') session.send(v);
-    else { void session.start(appAssistant.key).then(() => setTimeout(() => session.send(v), 1500)); }
+    if (!session.active) void session.start(appAssistant.key);
+    session.send(v);  // queued until she connects
   };
   const rows: [string, string, () => void][] = [
     [T(`تحدّثي مع ${name}`, `Talk to ${name}`), ICON.mic, talk],
@@ -57,7 +58,7 @@ export default function Assistant() {
       <Row gap={8} style={{ paddingHorizontal: 20, marginTop: 12 }}>
         <Pressable onPress={send} accessibilityRole="button" accessibilityLabel={T('إرسال', 'Send')}><Circle size={44} bg={C.tealMid}><Icon d={rtl ? ICON.arrowLeft : 'M5 12h14M13 6l6 6-6 6'} color={C.white} /></Circle></Pressable>
         <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={send} placeholder={T('اكتبي لها…', 'Type here…')} placeholderTextColor={C.muted}
-          style={{ flex: 1, height: 46, borderRadius: 23, backgroundColor: C.card, paddingHorizontal: 16, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }} />
+          style={[inputFont, { flex: 1, height: 46, borderRadius: 23, backgroundColor: C.card, paddingHorizontal: 16, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }]} />
       </Row>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}>
         {rows.map(([label, d, on], i) => (

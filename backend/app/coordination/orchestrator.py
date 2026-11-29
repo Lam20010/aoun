@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
-from . import campaigns, followup, individual, personalization, access_campaigns, device
+from . import campaigns, caller, followup, individual, personalization, access_campaigns, device
 from .common import clock, trace
 
 
@@ -66,6 +66,10 @@ class Orchestrator:
                           (row["id"], draft["id"] if draft else None, now.isoformat()))
                 trace(c, "city_intelligence", "review_outcomes", row["id"], observed["next_action"], now)
             result = followup.deliver(c, now)
+            # The follow-up agent's phone step: invited people who have not booked, highest priority first.
+            opened, calls = caller.plan(c, now, self.settings, self.vault)
+            result = {**result, "calls": opened, "dialled": len(calls)}
+        caller.dial(self.db, self.settings, calls)
         device.dispatch(self.db, self.vault, now)
         self.cycles += 1
         self.last_cycle = {"at": now.isoformat(), **result}
