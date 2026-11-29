@@ -2,6 +2,12 @@
 
 # عون · Aoun
 
+<div dir="rtl">
+
+> كثير منّا عنده فحص مبكر مستحق ويأجّله: الدوام ما يسمح، ما فيه أحد يوصله، المركز بعيد، أو ببساطة خايف أو ما يحس إنه محتاج. والنتيجة أمراض مثل السكري تُكتشف متأخر، بعد ما كان ممكن تُكتشف بدري ويكون علاجها أسهل. ورسالة تذكير عامة ما تحل أيًّا من هذي الأسباب. **هنا يجي عون.** عون منسّق ذكي وخمسة وكلاء من وزارة الصحة، ما يكتفي بالتذكير، بل يسمعك ويحل مشكلتك. يتصل عليك بلهجتك أو بلغتك، ويفهم وش اللي يوقفك، ويقترح لك موعدًا يناسب ظروفك: بعد الدوام، أو مع توصيل مجاني، أو في عيادة متنقلة قريبة منك. ويحجزه لك في صحتي بموافقتك، ويذكّرك قبله، وإذا فاتك يرتّب لك موعدًا جديدًا بدون أي عتب. وفي نفس الوقت يعطي وزارة الصحة صورة واضحة عن كل حي: وين الفجوة، ووش الحل الأنسب، لتعتمده بضغطة وتشوف أثره على أرض الواقع، مع الحفاظ الكامل على خصوصية كل شخص. **عون، لأن صحتك تستاهل خطوة أبسط.**
+
+</div>
+
 **عون** is an AI agent from the Ministry of Health that calls people in white Saudi dialect (or in their own language), finds out what is stopping them from getting their early screening, fixes it on the call and books it in Sehhaty. The Ministry then sees each neighbourhood's reasons and fixes them for everyone.
 
 agentX hackathon · Ministry of Health track (early screening in neighbourhoods).
