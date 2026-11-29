@@ -11,7 +11,9 @@ import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Speech from 'expo-speech';
 import { Icon, ICON } from '../../src/ui/Icon';
-import { Skyline } from '../../src/ui/Skyline';
+import { AgentPrompt } from '../../src/ui/AgentPrompt';
+import { Avatar } from '../../src/ui/Avatar';
+import { TipSheet } from '../../src/ui/TipSheet';
 import { HScroll } from '../../src/ui/HScroll';
 import { Button, Card, Circle, Row, Txt } from '../../src/ui/kit';
 import { useReadable } from '../../src/ui/useReadable';
@@ -97,35 +99,21 @@ export default function Home() {
   ]);
 
   const say = (text: string) => { try { Speech.stop(); Speech.speak(text, { language: langInfo(lang).speech, rate: 0.95 }); } catch {} };
-  const tileW = gridW ? (gridW - 12) / 2 : undefined;
-  const tiles: { key: string; title: string; sub: string; icon: string; bg: string; to: string; wide?: boolean }[] = [
-    { key: 'care', title: t('carePlan'), sub: t('carePlanSub'), icon: ICON.doc, bg: C.yellow, to: '/care' },
-    { key: 'family', title: t('family'), sub: T('شجرة عائلتك', 'Your family tree'), icon: ICON.people, bg: C.mint, to: '/family' },
-    { key: 'walk', title: t('walk'), sub: walks ? T(`${walks.week_minutes} من ${walks.goal_minutes} دقيقة هالأسبوع`, `${walks.week_minutes} of ${walks.goal_minutes} min this week`) : t('walkSub'), icon: ICON.walk, bg: C.mintSoft, to: '/walk', wide: true },
-    { key: 'game', title: t('game'), sub: T(`${pts} عملة · ساعدي جيرانك`, `${pts} coins · help neighbours`), icon: ICON.game, bg: '#E1EBF3', to: '/game' },
-    { key: 'needle', title: t('needle'), sub: t('needleSub'), icon: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', bg: '#FFF3DC', to: '/game?mode=calm' },
-    { key: 'record', title: t('record'), sub: t('recordSub'), icon: ICON.file, bg: C.lavender, to: '/record' },
-    { key: 'messages', title: t('messages'), sub: t('messagesSub'), icon: ICON.chat, bg: C.mintCard, to: '/messages' },
+  // Quick actions (like Sehhaty's chips, but only what this app is for).
+  const quick = [
+    { key: 'book', label: T('احجزي موعد', 'Book'), icon: ICON.calendar, to: '/booking' },
+    { key: 'plan', label: T('خطتي', 'My plan'), icon: ICON.doc, to: slot ? '/plan' : '/care' },
+    { key: 'results', label: T('نتائجي', 'Results'), icon: ICON.chart, to: '/notebook?seg=results' },
+    { key: 'meds', label: T('أدويتي', 'Medicines'), icon: ICON.pill, to: '/meds' },
+    { key: 'walk', label: T('المشي', 'Walk'), icon: ICON.walk, to: '/walk' },
   ];
-  // Banner slides, like the Ministry portal: your next step, the nearest health event, the district challenge.
-  const ev0 = events[0];
-  const slides: { kicker: string; title: string; text: string; cta: string; go: () => void }[] = [
-    { kicker: `${t('hello')} ${name}${me ? ' · ' + (lang === 'ar' ? 'حي ' + me.district_ar : me.district_en) : ''}`, title: nextText,
-      text: T(`${doneN} من ${steps.length} خطوات في خطتك`, `${doneN} of ${steps.length} steps of your plan`),
-      cta: slot ? T('خطة الزيارة', 'Visit plan') : t('bookAppt'), go: () => router.push(slot ? '/plan' : '/booking') },
-    ...(ev0 ? [{ kicker: T('جديد في حيّك', 'New in your district'), title: pick(ev0 as never, 'title'),
-      text: `${pick(ev0 as never, 'place')} · ${when(ev0.start, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`,
-      cta: T('التفاصيل', 'Details'), go: () => setEv(ev0) }] : []),
-    ...(challenge ? [{ kicker: T('من وزارة الصحة لحيّك', 'From the Ministry for your district'), title: pick(challenge as never, 'title'),
-      text: T(`${challenge.progress}/${challenge.goal} · كل موعد ومشي يحسب للحي`, `${challenge.progress}/${challenge.goal} · every visit and walk counts`),
-      cta: T('العبي حيّ عون', 'Play Aoun district'), go: () => router.push('/game') }] : []),
-  ];
-  const [hi, setHi] = useState(0);
-  const touched = useRef(0);
-  const n = slides.length, cur = slides[((hi % n) + n) % n];
-  const move = (d: number) => { touched.current = Date.now(); setHi((x) => x + d); };
-  useEffect(() => { const i = setInterval(() => { if (Date.now() - touched.current > 8000) setHi((x) => x + 1); }, 7000); return () => clearInterval(i); }, []);
-  const swipeX = useRef(0);
+  // What the agent can do right now, from where the person is in the plan.
+  const asks = !slot
+    ? [T('احجزي لي أقرب موعد', 'Book me the nearest time'), T('ليش أسوي الفحص؟', 'Why this check?'), T('أبي طبيبة', 'I want a female doctor'), T('ما عندي مشوار', 'I have no ride')]
+    : results.length
+    ? [T('اقرئي نتيجتي', 'Read my result'), T('وش قال الطبيب؟', 'What did the doctor say?'), T('اقرئي أدويتي', 'Read my medicines')]
+    : [T('متى موعدي؟', 'When is my visit?'), T('ودّيني للعيادة', 'Take me to the clinic'), T('غيّري الموعد', 'Change the time'), T('وش أجهز قبل الفحص؟', 'How do I prepare?')];
+  const doctor = slot?.doctor;
 
   const head = (title: string, sub?: string) => (
     <View style={{ paddingHorizontal: 20, marginTop: 24, marginBottom: 10 }}>
@@ -137,54 +125,119 @@ export default function Home() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: 210 }}
       refreshControl={<RefreshControl refreshing={busy} onRefresh={load} />}>
-      {/* top bar: the Aoun logo, then «أنا معك» and settings */}
-      <View style={[s.bar, { paddingTop: insets.top + 8 }]}>
+      {/* ===== top, in the spirit of Sehhaty: navy header, greeting, quick actions and the agent ===== */}
+      <LinearGradient colors={['#002336', '#0B3A55']} style={[s.top, { paddingTop: insets.top + 8 }]}>
+        <Image source={require('../../assets/aoun-mark-white.png')} style={s.topMark} resizeMode="contain" />
         <Row style={{ justifyContent: 'space-between' }}>
-          <Image source={require('../../assets/aoun-lockup.png')} style={{ width: 97, height: 46 }} resizeMode="contain" accessibilityLabel={t('aoun')} />
-          <Row gap={8}>
-            <Pressable onPress={() => router.push('/assistant')} accessibilityRole="button" accessibilityLabel={t('assistantMenu')} hitSlop={6}><Circle size={40} bg={C.mintSoft}><Icon d={ICON.heart} size={20} color={C.teal} /></Circle></Pressable>
-            <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel={t('settings')} hitSlop={6}><Circle size={40} bg={C.mintSoft}><Icon d={ICON.sliders} size={19} color={C.teal} /></Circle></Pressable>
+          <Row gap={6}>
+            <Pressable onPress={() => router.push('/assistant')} accessibilityRole="button" accessibilityLabel={t('assistantMenu')} hitSlop={6} style={s.topBtn}><Icon d={'M4 7h16M4 12h12M4 17h16'} size={22} color={C.white} /></Pressable>
+            <Pressable onPress={() => router.push('/messages')} accessibilityRole="button" accessibilityLabel={t('messages')} hitSlop={6} style={s.topBtn}><Icon d={ICON.bell} size={21} color={C.white} /></Pressable>
           </Row>
+          <Image source={require('../../assets/aoun-lockup-white.png')} style={{ width: 88, height: 42 }} resizeMode="contain" accessibilityLabel={t('aoun')} />
+          <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel={t('settings')} hitSlop={6} style={s.topBtn}><Icon d={ICON.sliders} size={20} color={C.white} /></Pressable>
         </Row>
-      </View>
+        <View style={{ marginTop: 22, gap: 2 }}>
+          <Txt size={30} weight="800" color={C.white}>{t('hello')} {name}</Txt>
+          <Txt size={15} color="#BFE3F8">{me ? T(`عون معك · حي ${me.district_ar}`, `Aoun is with you · ${me.district_en}`) : T('عون معك لفحصك المبكر', 'Aoun is with you for your check-up')}</Txt>
+        </View>
+        <HScroll gap={8} pad={0} style={{ marginTop: 16, marginHorizontal: -2 }}>
+          {quick.map((q) => (
+            <Pressable key={q.key} onPress={() => router.push(q.to as never)} accessibilityRole="button" style={s.quick}>
+              <Icon d={q.icon} size={18} color="#59C2F9" /><Txt size={15} weight="700" color={C.white}>{q.label}</Txt>
+            </Pressable>
+          ))}
+        </HScroll>
+        <View style={{ marginTop: 14 }}><AgentPrompt suggestions={asks} /></View>
+      </LinearGradient>
 
-      {/* banner: three live slides, swipe or tap the arrows */}
-      <View onTouchStart={(e) => { swipeX.current = e.nativeEvent.pageX; }}
-        onTouchEnd={(e) => { const dx = e.nativeEvent.pageX - swipeX.current; if (Math.abs(dx) > 40) move(dx > 0 === rtl ? -1 : 1); }}>
-        <LinearGradient colors={['#002336', '#0B3A55', '#1574AD']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-          <Image source={require('../../assets/aoun-mark-white.png')} style={s.heroMark} resizeMode="contain" />
-          <Txt size={12} weight="700" color="#59C2F9">{cur.kicker}</Txt>
-          <Txt size={22} weight="800" color={C.white} lines={3} style={{ lineHeight: 32 }}>{cur.title}</Txt>
-          <Txt size={13} color="#D6EEFC" lines={2}>{cur.text}</Txt>
-          <Row style={{ justifyContent: 'space-between', marginTop: 10 }}>
-            <Pressable onPress={cur.go} accessibilityRole="button" style={s.heroBtn}><Txt size={14} weight="800" color="#002336">{cur.cta}</Txt></Pressable>
-            <Row gap={8}>
-              <Pressable onPress={() => move(-1)} accessibilityRole="button" accessibilityLabel={T('السابق', 'Previous')} style={s.heroArrow}><Icon d={rtl ? ICON.chevronRight : ICON.chevronLeft} size={18} color={C.white} /></Pressable>
-              <Pressable onPress={() => move(1)} accessibilityRole="button" accessibilityLabel={T('التالي', 'Next')} style={s.heroArrow}><Icon d={rtl ? ICON.chevronLeft : ICON.chevronRight} size={18} color={C.white} /></Pressable>
-            </Row>
-          </Row>
-          <Row gap={5} style={{ marginTop: 12 }}>
-            {slides.map((_, i) => <View key={i} style={{ width: i === ((hi % n) + n) % n ? 22 : 7, height: 6, borderRadius: 3, backgroundColor: i === ((hi % n) + n) % n ? '#59C2F9' : 'rgba(255,255,255,.35)' }} />)}
-          </Row>
-        </LinearGradient>
+      <View style={s.body}>
+      {/* upcoming appointment */}
+      <View style={{ paddingHorizontal: 20, marginTop: 22, marginBottom: 10 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Txt size={21} weight="800">{T('موعدك القادم', 'Upcoming appointment')}</Txt>
+          <Pressable onPress={() => router.push('/appointments')} accessibilityRole="button" hitSlop={8}><Row gap={2}><Txt size={14} weight="700" color={C.teal}>{T('الكل', 'View all')}</Txt><Icon d={rtl ? ICON.chevronLeft : ICON.chevronRight} size={16} color={C.teal} /></Row></Pressable>
+        </Row>
       </View>
       {offline && <Card style={{ marginHorizontal: 20, backgroundColor: C.yellow }}><Txt size={14}>{t('offline')}</Txt></Card>}
 
-      {/* 1. awareness */}
-      {head(T('توعية', 'Health awareness'), T('معلومة قصيرة تفرق في صحتك', 'A short fact that makes a difference'))}
-      <HScroll>
-        {tips.map((x) => (
-          <Pressable key={x.key} onPress={() => setTip(x)} accessibilityRole="button" style={[s.tip, { backgroundColor: x.c }]}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <View style={[s.tipIcon]}><Icon d={x.icon} size={18} color={x.ink} /></View>
-              {x.screening === plan?.screening && <View style={[s.tag, { backgroundColor: C.white }]}><Txt size={10} weight="800" color={x.ink}>{T('يخصّك', 'For you')}</Txt></View>}
+      <View style={{ paddingHorizontal: 20 }}>
+        <LinearGradient colors={GRAD.apptCard} style={s.appt}>
+          {slot ? (
+            <>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Txt size={13} weight="700" color={C.teal}>{plan!.confirmed ? '✓ ' + t('confirmed') : T('موعد مقترح', 'Suggested visit')}</Txt>
+                {slot.cost && <View style={[s.tag, { backgroundColor: C.white }]}><Txt size={11} weight="800" color={C.teal}>{slot.cost.free ? T('مجاني · صحتي', 'Free · Sehhaty') : t('youPay', { n: slot.cost.you_pay })}</Txt></View>}
+              </Row>
+              <Txt size={24} weight="800">{when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}</Txt>
+              <Txt size={14} color={C.inkSoft}>{when(slot.iso, locale, { day: 'numeric', month: 'long' })} · {lang === 'ar' ? plan!.screening_ar : plan!.screening_en}</Txt>
+              <View style={s.dash} />
+              <Row gap={8}><Icon d={ICON.pin} size={16} color={C.inkSoft} /><Txt size={14} style={{ flex: 1 }} lines={1}>{placeName(slot, t, lang)}</Txt></Row>
+              {slot.doctor && <Row gap={8}><Icon d={ICON.people} size={16} color={C.inkSoft} /><Txt size={14} style={{ flex: 1 }} lines={1}>{pick(slot.doctor as never, 'name')}</Txt></Row>}
+              <Row gap={8} style={{ marginTop: 10 }}>
+                <View style={{ flex: 1 }}><Button title={t('viewPlan')} onPress={() => router.push('/plan')} /></View>
+                {slot.kind !== 'home_visit' && <View style={{ flex: 1 }}><Button title={plan?.ride ? T('التوصيل', 'Your ride') : T('كيف أوصل', 'Getting there')} tone="ghost" onPress={() => router.push('/map')} icon={<Icon d={ICON.car} size={16} />} /></View>}
+              </Row>
+            </>
+          ) : (
+            <View style={{ gap: 10 }}>
+              <Txt size={20} weight="800">{t('noBooking')}</Txt>
+              <Txt size={14} color={C.inkSoft}>{plan ? (lang === 'ar' ? plan.screening_ar : plan.screening_en) : ''}</Txt>
+              <Button title={t('pickTime')} onPress={() => router.push('/booking')} icon={<Icon d={ICON.calendar} color={C.white} size={16} />} />
+              {me?.calls_ok !== false && <Button title={t('bookAppt')} tone="ghost" onPress={() => router.push('/incoming')} icon={<Icon d={ICON.phone} size={16} />} />}
+            </View>
+          )}
+        </LinearGradient>
+      </View>
+
+      {head(T('خطتك', 'Your plan'), T(`${doneN} من ${steps.length} خطوات`, `${doneN} of ${steps.length} steps`))}
+      <View style={{ paddingHorizontal: 20 }}>
+        <Card style={{ gap: 12 }} onPress={() => router.push('/care')}>
+          <View style={{ height: 34, justifyContent: 'center' }}>
+            <View style={s.line}><View style={[s.lineFill, { width: `${Math.max(0, doneN - 1) / (steps.length - 1) * 100}%`, alignSelf: rtl ? 'flex-end' : 'flex-start' }]} /></View>
+            <Row style={{ justifyContent: 'space-between', position: 'absolute', left: 0, right: 0 }}>
+              {steps.map((x, i) => (
+                <View key={i} style={[s.node, x.done ? { backgroundColor: C.teal, borderColor: C.teal } : next === x ? { borderColor: C.teal } : null]}>
+                  {x.done ? <Icon d={ICON.check} size={13} color={C.white} width={3} /> : <Txt size={11} weight="800" color={next === x ? C.teal : C.muted}>{i + 1}</Txt>}
+                </View>
+              ))}
             </Row>
-            <Txt size={11} weight="700" color={x.ink} style={{ marginTop: 10 }}>{L(x.tag, lang)}</Txt>
-            <Txt size={16} weight="800" lines={2}>{L(x.title, lang)}</Txt>
-            <Txt size={12} color={C.inkSoft} lines={2}>{L(x.facts[0], lang)}</Txt>
-          </Pressable>
-        ))}
-      </HScroll>
+          </View>
+          <Row style={{ justifyContent: 'space-between' }}>
+            {steps.map((x, i) => <Txt key={i} size={11} weight={next === x ? '800' : '600'} color={x.done || next === x ? C.ink : C.muted} center style={{ width: 60 }}>{x.label}</Txt>)}
+          </Row>
+          <Row gap={8} style={{ backgroundColor: C.mintSoft, borderRadius: 14, padding: 10 }}>
+            <Icon d={ICON.spark ?? ICON.check} size={16} color={C.teal} /><Txt size={13} weight="700" style={{ flex: 1 }}>{nextText}</Txt>
+          </Row>
+        </Card>
+      </View>
+
+
+      {/* care team: your doctor and your voice assistant */}
+      {head(T('فريق رعايتك', 'Your care team'))}
+      <View style={{ paddingHorizontal: 20 }}>
+        <Row gap={12} style={{ alignItems: 'stretch' }}>
+          <Card style={s.team}>
+            <Circle size={52} bg={C.mintSoft}><Icon d={ICON.people} size={22} color={C.teal} /></Circle>
+            <Txt size={15} weight="800" center lines={1}>{doctor ? pick(doctor as never, 'name') : T('طبيبك', 'Your doctor')}</Txt>
+            <Txt size={12} color={C.teal} center lines={1}>{doctor ? pick(doctor as never, 'specialty') : T('يتحدد مع الحجز', 'Set when you book')}</Txt>
+            <View style={{ gap: 6, alignSelf: 'stretch', marginTop: 4 }}>
+              <Pressable onPress={() => router.push('/booking')} accessibilityRole="button" style={[s.teamBtn, { backgroundColor: C.teal }]}><Txt size={13} weight="700" color={C.white}>{T('موعد', 'Appointment')}</Txt></Pressable>
+              <Pressable onPress={() => router.push('/messages')} accessibilityRole="button" style={s.teamBtn}><Txt size={13} weight="700" color={C.teal}>{T('رسالة', 'Message')}</Txt></Pressable>
+            </View>
+          </Card>
+          <Card style={s.team}>
+            <View style={s.teamAva}><Avatar size={52} /></View>
+            <Txt size={15} weight="800" center lines={1}>{t(voice === 'f' ? 'female' : 'male')}</Txt>
+            <Txt size={12} color={C.teal} center lines={1}>{T('مساعدتك الصوتية', 'Your voice assistant')}</Txt>
+            <View style={{ gap: 6, alignSelf: 'stretch', marginTop: 4 }}>
+              <Pressable onPress={() => router.push('/assistant')} accessibilityRole="button" style={[s.teamBtn, { backgroundColor: C.teal }]}><Txt size={13} weight="700" color={C.white}>{T('كلّميها', 'Talk')}</Txt></Pressable>
+              {me?.calls_ok !== false
+                ? <Pressable onPress={() => router.push('/incoming')} accessibilityRole="button" style={s.teamBtn}><Txt size={13} weight="700" color={C.teal}>{T('اتصال لترتيب الموعد', 'Call to arrange')}</Txt></Pressable>
+                : <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" style={s.teamBtn}><Txt size={13} weight="700" color={C.teal}>{T('المكالمات مطفأة', 'Calls are off')}</Txt></Pressable>}
+            </View>
+          </Card>
+        </Row>
+      </View>
 
       {/* 2. what's new in the district */}
       {head(T('جديد في حيّك', 'New in your district'), me ? T(`فعاليات صحية قريبة منك في ${me.district_ar}`, `Health events near you in ${me.district_en}`) : undefined)}
@@ -218,95 +271,25 @@ export default function Home() {
         {!events.length && <Card style={{ width: 260 }}><Txt size={14} color={C.muted}>{T('ما فيه فعاليات هالأسبوع.', 'No events this week.')}</Txt></Card>}
       </HScroll>
 
-      {/* 3. the plan, one line + the visit */}
-      {head(T('خطتك', 'Your plan'), T(`${doneN} من ${steps.length} خطوات`, `${doneN} of ${steps.length} steps`))}
-      <View style={{ paddingHorizontal: 20, gap: 12 }}>
-        <Card style={{ gap: 12 }} onPress={() => router.push('/care')}>
-          <View style={{ height: 34, justifyContent: 'center' }}>
-            <View style={s.line}><View style={[s.lineFill, { width: `${Math.max(0, doneN - 1) / (steps.length - 1) * 100}%`, alignSelf: rtl ? 'flex-end' : 'flex-start' }]} /></View>
-            <Row style={{ justifyContent: 'space-between', position: 'absolute', left: 0, right: 0 }}>
-              {steps.map((x, i) => (
-                <View key={i} style={[s.node, x.done ? { backgroundColor: C.teal, borderColor: C.teal } : next === x ? { borderColor: C.teal } : null]}>
-                  {x.done ? <Icon d={ICON.check} size={13} color={C.white} width={3} /> : <Txt size={11} weight="800" color={next === x ? C.teal : C.muted}>{i + 1}</Txt>}
-                </View>
-              ))}
-            </Row>
-          </View>
-          <Row style={{ justifyContent: 'space-between' }}>
-            {steps.map((x, i) => <Txt key={i} size={11} weight={next === x ? '800' : '600'} color={x.done || next === x ? C.ink : C.muted} center style={{ width: 60 }}>{x.label}</Txt>)}
-          </Row>
-          <Row gap={8} style={{ backgroundColor: C.mintSoft, borderRadius: 14, padding: 10 }}>
-            <Icon d={ICON.spark ?? ICON.check} size={16} color={C.teal} /><Txt size={13} weight="700" style={{ flex: 1 }}>{nextText}</Txt>
-          </Row>
-        </Card>
-
-        <LinearGradient colors={GRAD.apptCard} style={s.appt}>
-          {slot ? (
-            <>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Txt size={13} weight="700" color={C.teal}>{plan!.confirmed ? '✓ ' + t('confirmed') : T('موعد مقترح', 'Suggested visit')}</Txt>
-                {slot.cost && <View style={[s.tag, { backgroundColor: C.white }]}><Txt size={11} weight="800" color={C.teal}>{slot.cost.free ? T('مجاني · صحتي', 'Free · Sehhaty') : t('youPay', { n: slot.cost.you_pay })}</Txt></View>}
-              </Row>
-              <Txt size={24} weight="800">{when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}</Txt>
-              <Txt size={14} color={C.inkSoft}>{when(slot.iso, locale, { day: 'numeric', month: 'long' })} · {lang === 'ar' ? plan!.screening_ar : plan!.screening_en}</Txt>
-              <View style={s.dash} />
-              <Row gap={8}><Icon d={ICON.pin} size={16} color={C.inkSoft} /><Txt size={14} style={{ flex: 1 }} lines={1}>{placeName(slot, t, lang)}</Txt></Row>
-              {slot.doctor && <Row gap={8}><Icon d={ICON.people} size={16} color={C.inkSoft} /><Txt size={14} style={{ flex: 1 }} lines={1}>{pick(slot.doctor as never, 'name')}</Txt></Row>}
-              <Row gap={8} style={{ marginTop: 10 }}>
-                <View style={{ flex: 1 }}><Button title={t('viewPlan')} onPress={() => router.push('/plan')} /></View>
-                {slot.kind !== 'home_visit' && <View style={{ flex: 1 }}><Button title={plan?.ride ? T('التوصيل', 'Your ride') : T('كيف أوصل', 'Getting there')} tone="ghost" onPress={() => router.push('/map')} icon={<Icon d={ICON.car} size={16} />} /></View>}
-              </Row>
-            </>
-          ) : (
-            <View style={{ gap: 10 }}>
-              <Txt size={20} weight="800">{t('noBooking')}</Txt>
-              <Txt size={14} color={C.inkSoft}>{plan ? (lang === 'ar' ? plan.screening_ar : plan.screening_en) : ''}</Txt>
-              <Button title={t('pickTime')} onPress={() => router.push('/booking')} icon={<Icon d={ICON.calendar} color={C.white} size={16} />} />
-              {me?.calls_ok !== false && <Button title={t('bookAppt')} tone="ghost" onPress={() => router.push('/incoming')} icon={<Icon d={ICON.phone} size={16} />} />}
-            </View>
-          )}
-        </LinearGradient>
-      </View>
-
-      {/* 4. my care */}
-      {head(t('myCare'))}
-      <View style={[s.grid, { flexDirection: rtl ? 'row-reverse' : 'row' }]} onLayout={(e) => setGridW(e.nativeEvent.layout.width - 40)}>
-        {tiles.map((tile) => (
-          <Pressable key={tile.key} onPress={() => router.push(tile.to as never)} accessibilityRole="button"
-            style={[s.tile, { backgroundColor: tile.bg, width: tile.wide ? gridW || '100%' : tileW ?? '47%' }]}>
-            {tile.wide && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }} pointerEvents="none"><Skyline width="100%" height={70} opacity={0.75} /></View>}
+      {/* 1. awareness */}
+      {head(T('توعية', 'Health awareness'), T('معلومة قصيرة تفرق في صحتك', 'A short fact that makes a difference'))}
+      <HScroll>
+        {tips.map((x) => (
+          <Pressable key={x.key} onPress={() => setTip(x)} accessibilityRole="button" style={[s.tip, { backgroundColor: x.c }]}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <Circle size={40}><Icon d={tile.icon} size={19} /></Circle>
-              <Icon d={ICON.diag} size={16} color={C.inkSoft} />
+              <View style={[s.tipIcon]}><Icon d={x.icon} size={18} color={x.ink} /></View>
+              {x.screening === plan?.screening && <View style={[s.tag, { backgroundColor: C.white }]}><Txt size={10} weight="800" color={x.ink}>{T('يخصّك', 'For you')}</Txt></View>}
             </Row>
-            <View style={{ marginTop: 16 }}>
-              <Txt size={17} weight="800">{tile.title}</Txt>
-              <Txt size={12} color={C.inkSoft} lines={2}>{tile.sub}</Txt>
-            </View>
-            {tile.wide && <View style={{ height: 34 }} />}
+            <Txt size={11} weight="700" color={x.ink} style={{ marginTop: 10 }}>{L(x.tag, lang)}</Txt>
+            <Txt size={16} weight="800" lines={2}>{L(x.title, lang)}</Txt>
+            <Txt size={12} color={C.inkSoft} lines={2}>{L(x.facts[0], lang)}</Txt>
           </Pressable>
         ))}
+      </HScroll>
+
       </View>
 
-      {/* awareness detail */}
-      <Modal visible={!!tip} transparent animationType="slide" onRequestClose={() => setTip(null)}>
-        <Pressable style={s.scrim} onPress={() => setTip(null)} />
-        {tip && (
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]}>
-            <View style={[s.tipIcon, { width: 52, height: 52, borderRadius: 26, backgroundColor: tip.c }]}><Icon d={tip.icon} size={24} color={tip.ink} /></View>
-            <Txt size={12} weight="700" color={tip.ink}>{L(tip.tag, lang)}</Txt>
-            <Txt size={22} weight="800">{L(tip.title, lang)}</Txt>
-            {tip.facts.map((f, i) => (
-              <Row key={i} gap={10} style={{ alignItems: 'flex-start' }}><View style={[s.bullet, { backgroundColor: tip.ink }]} /><Txt size={15} style={{ flex: 1 }}>{L(f, lang)}</Txt></Row>
-            ))}
-            <Row gap={8} style={{ marginTop: 6 }}>
-              <View style={{ flex: 1 }}><Button title={T('اسمعيها', 'Listen')} tone="ghost" onPress={() => say([L(tip.title, lang), ...tip.facts.map((f) => L(f, lang))].join('. '))} icon={<Icon d={ICON.mic} size={16} />} /></View>
-              {tip.screening && <View style={{ flex: 1 }}><Button title={T('احجزي فحصك', 'Book a check')} onPress={() => { setTip(null); router.push('/booking'); }} /></View>}
-            </Row>
-            <Txt size={11} color={C.muted}>{T('معلومات عامة من برامج الكشف المبكر. طبيبك يحدد اللي يناسبك.', 'General early-screening guidance. Your doctor decides what suits you.')}</Txt>
-          </View>
-        )}
-      </Modal>
+      <TipSheet tip={tip} onClose={() => setTip(null)} />
 
       {/* event detail */}
       <Modal visible={!!ev} transparent animationType="slide" onRequestClose={() => setEv(null)}>
@@ -337,6 +320,14 @@ const s = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.tealMid },
   bar: { backgroundColor: C.white, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   hero: { padding: 20, paddingTop: 22, gap: 6, overflow: 'hidden', minHeight: 230 },
+  top: { paddingHorizontal: 18, paddingBottom: 42, overflow: 'hidden' },
+  topMark: { position: 'absolute', width: 340, height: 340, right: -90, top: 40, opacity: 0.06 },
+  topBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  quick: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 11 },
+  body: { backgroundColor: C.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -26, paddingTop: 4 },
+  team: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 16, paddingHorizontal: 12 },
+  teamAva: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', backgroundColor: C.mintSoft },
+  teamBtn: { borderRadius: 12, paddingVertical: 9, alignItems: 'center', backgroundColor: C.mintSoft },
   heroMark: { position: 'absolute', width: 260, height: 260, left: -40, top: -10, opacity: 0.09 },
   heroBtn: { backgroundColor: C.white, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
   heroArrow: { width: 40, height: 40, borderRadius: 8, backgroundColor: 'rgba(89,194,249,.28)', alignItems: 'center', justifyContent: 'center' },

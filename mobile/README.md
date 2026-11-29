@@ -3,6 +3,16 @@
 Native React Native app (Expo) with the same design as the prototype, and the live ElevenLabs agents:
 the booking call (رُفيدة / رفيد) and the in-app assistant («يا رفيدة»).
 
+## Layout (a companion to Sehhaty)
+
+Four tabs, like Sehhaty but simpler:
+- **الرئيسية:** a navy header with a greeting, quick actions and the agent inline. You can type or talk to it, tap a suggestion that fits where you are in your plan, and see its last reply right there. Below that are your next visit, your plan progress, your care team (your doctor and your voice assistant), what's new in your district, and awareness.
+- **مواعيدي:** upcoming and previous visits.
+- **عافيتي:** walking minutes, the district challenge, «حيّ عون», «وقت الإبرة؟» and awareness.
+- **ملفي:** your Sehhaty identity (masked), care plan, record, medicines, results, messages, family and settings.
+
+The agent's floating bar shows on every tab except home, where the agent sits at the top instead.
+
 ## Structure
 
 ```
