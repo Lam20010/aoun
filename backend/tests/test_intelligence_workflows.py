@@ -130,7 +130,7 @@ def test_partner_allocation_is_bookable_once(service, district_name, kind):
     # This district has spare baseline slots. Remove a few synthetic slots to introduce a capacity gap.
     if district_name != "Al-Yarmouk":
         with c.app.state.db.tx() as db:
-            db.execute("UPDATE slots SET remaining=0 WHERE district=? AND id LIKE 'pilot-%'", (district_name,))
+            db.execute("UPDATE slots SET remaining=0 WHERE district=? AND id LIKE ?", (district_name, "pilot-%"))
     url = "/v2/ministry/districts/"+district_name+"/proposals"
     plan = ok(c.post(url, headers=ADMIN, json={}))
     choice = next(item for item in plan["alternatives"] if item["kind"] == kind)

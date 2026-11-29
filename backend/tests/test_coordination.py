@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import os
 from uuid import uuid4
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import pytest
 from fastapi.testclient import TestClient
@@ -30,7 +30,7 @@ def database_path(request, tmp_path):
         control.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
         try:
             separator = "&" if "?" in url else "?"
-            yield url + separator + urlencode({"options": "-c search_path=" + schema})
+            yield url + separator + urlencode({"options": "-c search_path=" + schema}, quote_via=quote)
         finally:
             control.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
 
