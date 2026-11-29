@@ -1,12 +1,12 @@
 // The Aoun orb: rings around the logo that breathe while the agent speaks.
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, View } from 'react-native';
 import Svg, { Circle as SC, Defs, RadialGradient, Stop } from 'react-native-svg';
 
-const LOGO = require('../../assets/aoun-icon.png');
+import { AounLogo } from './AounLogo';
 
 export function Orb({ size = 170, active = false }: { size?: number; active?: boolean }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(v, { toValue: 1, duration: active ? 900 : 2400, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
@@ -33,8 +33,8 @@ export function Orb({ size = 170, active = false }: { size?: number; active?: bo
           ))}
         </Svg>
       </Animated.View>
-      <View style={{ width: size * 0.36, height: size * 0.36, borderRadius: size, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#BDE6F7', shadowOpacity: 0.9, shadowRadius: 18 }}>
-        <Image source={LOGO} style={{ width: size * 0.26, height: size * 0.26 }} resizeMode="contain" />
+      <View style={{ width: size * 0.46, height: size * 0.46, borderRadius: size, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#BDE6F7', shadowOpacity: 0.9, shadowRadius: 18 }}>
+        <AounLogo background="light" width={size * 0.37} />
       </View>
     </View>
   );

@@ -59,7 +59,7 @@
       "tools": [
         "get_appointment",
         "confirm_booking",
-        "record_barrier",
+        "coordinate_turn", "record_barrier",
         "send_location_link",
         "get_solutions",
         "request_transport",
@@ -89,7 +89,7 @@
       "tools": [
         "get_appointment",
         "confirm_booking",
-        "record_barrier",
+        "coordinate_turn", "record_barrier",
         "send_location_link",
         "get_solutions",
         "request_transport",

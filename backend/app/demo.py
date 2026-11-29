@@ -160,7 +160,7 @@ def demo_start(body: StartIn, request: Request):
         # Every demo starts from the same open times as the prototype.
         for suf, *_rest in _PATTERN:
             places = _rest[3]
-            c.execute("UPDATE slots SET remaining = MAX(remaining, ?) WHERE id = ?", (places, f"S2{suf}"))
+            c.execute("UPDATE slots SET remaining = ? WHERE id = ? AND remaining < ?", (places, f"S2{suf}", places))
         c.execute("""INSERT INTO call_sessions (id, conv_hash, case_id, agent, language, created_at, expires_at)
                      VALUES (?,?,?,?,?,?,?)""",
                   (call_id, None, cid, agent, body.lang, now.isoformat(), (now + timedelta(minutes=KEY_MINUTES)).isoformat()))

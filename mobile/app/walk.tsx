@@ -26,7 +26,7 @@ export default function Walk() {
   const [walks, setWalks] = useState<Walks | null>(null);
   const [filter, setFilter] = useState<'all' | 'walk' | 'health'>('walk');
   const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
   const [saved, setSaved] = useState<number | null>(null);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
 

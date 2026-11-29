@@ -29,6 +29,8 @@ class Settings:
     twilio_from: str = ""
     demo_mode: bool = False    # lets a dashboard/web test conversation claim the newest unbound demo session
 
+    clinic_key: str = ""
+
     @property
     def sms_ready(self) -> bool:
         return bool(self.twilio_sid and self.twilio_token and self.twilio_from)
@@ -40,13 +42,14 @@ def load_settings() -> Settings:
         admin_key=_req("AOUN_ADMIN_KEY"),
         webhook_secret=_req("AOUN_WEBHOOK_SECRET"),
         phone_enc_key=_req("AOUN_PHONE_ENC_KEY"),
-        db_path=os.environ.get("AOUN_DB_PATH", "aoun.db"),
+        db_path=os.environ.get("AOUN_DATABASE_URL") or os.environ.get("AOUN_DB_PATH", "aoun.db"),
+        clinic_key=os.environ.get("AOUN_CLINIC_KEY", ""),
         elevenlabs_api_key=os.environ.get("ELEVENLABS_API_KEY", ""),
         phone_number_id=os.environ.get("ELEVENLABS_PHONE_NUMBER_ID", ""),
         agent_rafeed=os.environ.get("AOUN_AGENT_RAFEED", "agent_3801m8d1800xe1dbvm93n5dg3gay"),
         agent_rufaida=os.environ.get("AOUN_AGENT_RUFAIDA", "agent_9701m8d18596fbv8ghbf9jk4we3c"),
         token_ttl_minutes=int(os.environ.get("AOUN_TOKEN_TTL_MINUTES", "1440")),
-        demo_now=os.environ.get("AOUN_DEMO_NOW", "2026-11-26T09:00:00+03:00"),
+        demo_now=os.environ.get("AOUN_DEMO_NOW", ""),
         public_base_url=os.environ.get("AOUN_PUBLIC_BASE_URL", "").rstrip("/"),
         twilio_sid=os.environ.get("TWILIO_ACCOUNT_SID", ""),
         twilio_token=os.environ.get("TWILIO_AUTH_TOKEN", ""),

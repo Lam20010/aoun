@@ -10,7 +10,7 @@ import { getAgent, type AgentDef } from '../agents';
 import { api, ensurePatient, refresh } from '../api';
 import { detectLang } from './detectLang';
 import { t } from '../i18n';
-import { useApp } from '../store';
+import { useApp, type Voice } from '../store';
 import { toolsFor } from '../tools';
 
 export type SessionStatus = 'idle' | 'connecting' | 'connected' | 'error';
@@ -26,7 +26,7 @@ interface SessionApi {
   planShown: boolean;
   /** increases each time a session ends, so screens can react */
   endedCount: number;
-  start: (key: string) => Promise<void>;
+  start: (key: string, voiceOverride?: Voice, invitation?: string) => Promise<void>;
   stop: () => void;
   setMuted: (m: boolean) => void;
   send: (text: string) => void;
@@ -51,7 +51,8 @@ export function AgentSessionProvider({ children }: { children: ReactNode }) {
 function Inner({ children }: { children: ReactNode }) {
   const conv = useConversation();
   const convRef = useRef(conv);
-  convRef.current = conv;
+  useEffect(() => { convRef.current = conv; }, [conv]);
+  const startRef = useRef<SessionApi['start'] | null>(null);
 
   const [active, setActive] = useState<AgentDef | null>(null);
   const [status, setStatus] = useState<SessionStatus>('idle');
@@ -139,11 +140,12 @@ function Inner({ children }: { children: ReactNode }) {
     }, 1000);
   }, []);
 
-  const start = useCallback(async (key: string) => {
+  const start = useCallback(async (key: string, voiceOverride?: Voice, invitation?: string) => {
     const def = getAgent(key);
     if (active) stop();
     const my = ++runId.current;
-    const { voice, lang, addLine } = useApp.getState();
+    const { lang, addLine, voice: preferredVoice } = useApp.getState();
+    const voice = voiceOverride ?? preferredVoice;
     const persona = def.personas[voice];
     setActive(def);
     setStatus('connecting');
@@ -153,27 +155,39 @@ function Inner({ children }: { children: ReactNode }) {
 
     try {
       const perm = await requestRecordingPermissionsAsync();
+      if (my !== runId.current) return;
       if (!perm.granted) throw new Error('mic');
       await ensurePatient();
+      if (my !== runId.current) return;
       let k: string | undefined;
+      let agentId = persona.agentId;
       if (def.serverSession) {
-        k = (await api.start(voice, lang)).k;
+        const session = await api.start(voice, lang, invitation);
+        k = session.k;
+        agentId = session.agent_id;
+        if (my !== runId.current) return;
         server.current = { k };
       }
       if (my !== runId.current) return;
-      const ctx = { setMicMuted: setMuted, endSession: stop, startAgent: (next: string) => { void start(next); } };
+      const ctx = { setMicMuted: setMuted, endSession: stop, startAgent: (next: string) => { void startRef.current?.(next); } };
       convRef.current.startSession({
-        agentId: persona.agentId,
+        agentId,
         // ElevenLabs takes the language codes it knows; Filipino is 'fil' there too, cast for the SDK type.
         overrides: { agent: { language: lang as never } },
         clientTools: toolsFor(def.clientTools, ctx),
         onConnect: ({ conversationId }) => {
           if (my !== runId.current) return;
-          setStatus('connected');
-          if (k) {
-            api.bind(k, conversationId).catch(() => {});
-            watchLocation(k);
-          }
+          if (!k) { setStatus('connected'); return; }
+          const call = k;
+          api.bind(call, conversationId).then(() => {
+            if (my !== runId.current) return;
+            setStatus('connected');
+            watchLocation(call);
+          }).catch(() => {
+            if (my !== runId.current) return;
+            stop();
+            setStatus('error');
+          });
         },
         onMessage: (m) => {
           if (my !== runId.current) return;
@@ -200,6 +214,8 @@ function Inner({ children }: { children: ReactNode }) {
       if (my === runId.current) { clearServer(); setStatus('error'); setActive(def); }
     }
   }, [active, stop, finish, setMuted, syncPlan, watchLocation, followLanguage]);
+
+  useEffect(() => { startRef.current = start; }, [start]);
 
   const send = useCallback((text: string) => {
     useApp.getState().addLine({ who: 'u', text });

@@ -54,7 +54,7 @@ export default function Messages() {
         {docs && docs.length > 1 && (
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {docs.map((d) => (
-              <Pressable key={d.id} onPress={() => setDoc(d.id)} style={{ backgroundColor: d.id === doc ? C.dark : C.white, borderRadius: R.pill, paddingVertical: 7, paddingHorizontal: 12 }}>
+              <Pressable key={d.id} onPress={() => setDoc(d.id)} style={{ backgroundColor: d.id === doc ? C.dark : C.card, borderRadius: R.pill, paddingVertical: 7, paddingHorizontal: 12 }}>
                 <Txt size={13} weight="700" color={d.id === doc ? C.white : C.ink}>{pick(d as never, 'name')}</Txt>
               </Pressable>
             ))}
@@ -83,7 +83,7 @@ export default function Messages() {
               const end = rtl ? 'flex-start' : 'flex-end';
               const tr = !!m.translated && !orig[m.id];
               return (
-                <View key={m.id} style={{ alignSelf: mine ? end : start, maxWidth: '82%', backgroundColor: mine ? C.dark : C.white, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 }}>
+                <View key={m.id} style={{ alignSelf: mine ? end : start, maxWidth: '82%', backgroundColor: mine ? C.teal : C.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 }}>
                   <Txt size={15} color={mine ? C.white : C.ink}>{tr ? m.translated : m.body}</Txt>
                   <Txt size={11} color={mine ? 'rgba(255,255,255,.6)' : C.muted}>{when(m.created_at, locale, { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' })}</Txt>
                   {!!m.translated && (
@@ -97,7 +97,7 @@ export default function Messages() {
           </ScrollView>
           <Row style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 10 }}>
             <TextInput value={draft} onChangeText={setDraft} placeholder={t('typeMessage')} placeholderTextColor={C.muted} multiline maxLength={2000}
-              style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.white, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }} />
+              style={{ flex: 1, minHeight: 46, maxHeight: 120, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.card, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }} />
             <Pressable onPress={send} disabled={sending || !draft.trim()} accessibilityRole="button" accessibilityLabel={t('send')}>
               <Circle size={46} bg={draft.trim() ? C.mint : C.line}><Icon d={rtl ? ICON.arrowLeft : 'M5 12h14M13 6l6 6-6 6'} color={C.dark} /></Circle>
             </Pressable>

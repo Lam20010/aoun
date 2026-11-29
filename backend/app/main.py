@@ -9,6 +9,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from . import admin, demo, doctor, integrations, link, location, ministry, patient, tools, webhooks
+from .coordination import api as coordination, clinic, command, fixtures, intelligence_api, device
+from .coordination.common import clock
+from .coordination.orchestrator import Orchestrator, lifespan
 from .config import Settings, load_settings
 from .db import Database, seed_demo
 from .security import PhoneVault
@@ -20,13 +23,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
-    app = FastAPI(title="Aoun voice tools", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="عون 2.0", version="2.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.vault = PhoneVault(settings.phone_enc_key)
     app.state.db = Database(settings.db_path)
-    seed_demo(app.state.db, app.state.vault)  # also seeds open times, doctors and past records
-    link.seed_interventions(app.state.db)
+    app.state.orchestrator = Orchestrator(app.state.db, settings, app.state.vault)
     if settings.demo_mode:
+        seed_demo(app.state.db, app.state.vault)
+        link.seed_interventions(app.state.db)
+        fixtures.seed(app.state.db, app.state.vault, clock(settings))
         link.seed_activity_demo(app.state.db)
 
     @app.middleware("http")
@@ -54,6 +59,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health():
         return {"ok": True}
 
+    app.include_router(coordination.router)
+    app.include_router(command.router)
+    app.include_router(clinic.router)
+    app.include_router(intelligence_api.router)
+    app.include_router(device.router)
     app.include_router(tools.router)
     app.include_router(admin.router)
     app.include_router(webhooks.router)

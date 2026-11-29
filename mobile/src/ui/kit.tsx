@@ -1,5 +1,5 @@
 // Small building blocks that follow the app language direction and the chosen text size.
-import { ReactNode } from 'react';
+import { createContext, ReactNode, useContext } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { useApp } from '../store';
 import { useT } from '../i18n';
@@ -7,13 +7,17 @@ import { C, R } from '../theme';
 
 const SCALE = [1, 1.12, 1.25];
 
-export function Txt({ children, style, size = 15, weight = '400', color = C.ink, center, lines }: {
+// The default text colour. Screens drawn on a light scene (the game) provide a dark ink here.
+export const InkContext = createContext<string | null>(null);
+
+export function Txt({ children, style, size = 15, weight = '400', color, center, lines }: {
   children: ReactNode; style?: StyleProp<TextStyle>; size?: number; weight?: TextStyle['fontWeight']; color?: string; center?: boolean; lines?: number;
 }) {
   const k = SCALE[useApp((s) => s.fontScale)];
   const { rtl } = useT();
+  const ink = useContext(InkContext);
   return (
-    <Text numberOfLines={lines} style={[{ fontSize: size * k, lineHeight: size * k * 1.4, fontWeight: weight, color, textAlign: center ? 'center' : rtl ? 'right' : 'left', writingDirection: rtl ? 'rtl' : 'ltr' }, style]}>
+    <Text numberOfLines={lines} style={[{ fontSize: size * k, lineHeight: size * k * 1.4, fontWeight: weight, color: color ?? ink ?? C.ink, textAlign: center ? 'center' : rtl ? 'right' : 'left', writingDirection: rtl ? 'rtl' : 'ltr' }, style]}>
       {children}
     </Text>
   );
@@ -30,7 +34,7 @@ export function Card({ children, style, onPress }: { children: ReactNode; style?
   return onPress ? <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{body}</Pressable> : body;
 }
 
-export function Circle({ children, size = 40, bg = C.white, style }: { children: ReactNode; size?: number; bg?: string; style?: StyleProp<ViewStyle> }) {
+export function Circle({ children, size = 40, bg = C.card, style }: { children: ReactNode; size?: number; bg?: string; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }, style]}>{children}</View>;
 }
 
@@ -42,7 +46,7 @@ export function Segments<K extends string | number>({ items, value, onChange }: 
         const on = it.key === value;
         return (
           <Pressable key={String(it.key)} onPress={() => onChange(it.key)} style={[s.segItem, on && { backgroundColor: C.dark }]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-            <Txt size={14} weight={on ? '700' : '500'} color={on ? C.white : C.ink} center>{it.label}</Txt>
+            <Txt size={14} weight={on ? '700' : '500'} color={on ? C.white : C.teal} center>{it.label}</Txt>
           </Pressable>
         );
       })}
@@ -51,19 +55,19 @@ export function Segments<K extends string | number>({ items, value, onChange }: 
 }
 
 const s = StyleSheet.create({
-  card: { backgroundColor: C.card, borderRadius: R.card, padding: 16 },
-  seg: { backgroundColor: C.white, borderRadius: R.pill, padding: 4 },
+  card: { backgroundColor: C.card, borderRadius: R.card, padding: 16, borderWidth: 1, borderColor: C.edge },
+  seg: { backgroundColor: C.card, borderRadius: R.pill, padding: 4 },
   segItem: { flex: 1, paddingVertical: 10, borderRadius: R.pill },
 });
 
 export function Pill({ text, tone = 'mint' }: { text: string; tone?: 'mint' | 'amber' | 'red' | 'gray' | 'dark' }) {
-  const c = { mint: [C.mintSoft, C.teal], amber: ['#FBEFD5', '#A16207'], red: ['#FDE4DA', '#C2410C'], gray: ['#EEF1F2', C.inkSoft], dark: [C.dark, C.white] }[tone];
+  const c = { mint: [C.mintSoft, C.mint], amber: ['#2E2412', '#F2B33D'], red: ['#3A1C17', '#FF8A7A'], gray: ['#262B30', C.inkSoft], dark: [C.dark, C.white] }[tone];
   return <View style={{ backgroundColor: c[0], borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' }}><Txt size={12} weight="700" color={c[1]}>{text}</Txt></View>;
 }
 
 export function Button({ title, onPress, tone = 'dark', icon, disabled }: { title: string; onPress: () => void; tone?: 'dark' | 'mint' | 'ghost'; icon?: ReactNode; disabled?: boolean }) {
-  const bg = { dark: C.dark, mint: C.mint, ghost: 'transparent' }[tone];
-  const fg = { dark: C.white, mint: C.dark, ghost: C.ink }[tone];
+  const bg = { dark: C.teal, mint: C.mint, ghost: 'transparent' }[tone];
+  const fg = { dark: C.white, mint: '#002336', ghost: C.mint }[tone];
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => [{ backgroundColor: bg, borderRadius: R.pill, paddingVertical: 12, paddingHorizontal: 16, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 }, tone === 'ghost' && { borderWidth: 1.5, borderColor: C.line }]}>
       <Row gap={8} style={{ justifyContent: 'center' }}>{icon}<Txt size={15} weight="700" color={fg} center>{title}</Txt></Row>

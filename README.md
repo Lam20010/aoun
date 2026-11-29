@@ -2,9 +2,30 @@
 
 # عون · Aoun
 
+<div dir="rtl">
+
+> كثير منّا عنده فحص مبكر مستحق ويأجّله: الدوام ما يسمح، ما فيه أحد يوصله، المركز بعيد، أو ببساطة خايف أو ما يحس إنه محتاج. والنتيجة أمراض مثل السكري تُكتشف متأخر، بعد ما كان ممكن تُكتشف بدري ويكون علاجها أسهل. ورسالة تذكير عامة ما تحل أيًّا من هذي الأسباب. **هنا يجي عون.** عون منسّق ذكي وخمسة وكلاء من وزارة الصحة، ما يكتفي بالتذكير، بل يسمعك ويحل مشكلتك. يتصل عليك بلهجتك أو بلغتك، ويفهم وش اللي يوقفك، ويقترح لك موعدًا يناسب ظروفك: بعد الدوام، أو مع توصيل مجاني، أو في عيادة متنقلة قريبة منك. ويحجزه لك في صحتي بموافقتك، ويذكّرك قبله، وإذا فاتك يرتّب لك موعدًا جديدًا بدون أي عتب. وفي نفس الوقت يعطي وزارة الصحة صورة واضحة عن كل حي: وين الفجوة، ووش الحل الأنسب، لتعتمده بضغطة وتشوف أثره على أرض الواقع، مع الحفاظ الكامل على خصوصية كل شخص. **عون، لأن صحتك تستاهل خطوة أبسط.**
+
+</div>
+
 **عون** is an AI agent from the Ministry of Health that calls people in white Saudi dialect (or in their own language), finds out what is stopping them from getting their early screening, fixes it on the call and books it in Sehhaty. The Ministry then sees each neighbourhood's reasons and fixes them for everyone.
 
 agentX hackathon · Ministry of Health track (early screening in neighbourhoods).
+
+## عون 2.0 backend rehearsal
+
+Run `python rehearse.py` from `backend/` after installing the backend requirements. The rehearsal follows patient #1042 from an invitation to a verified screening and compares campaign options for Al-Yarmouk. The branch includes the integrated patient, clinician and Ministry API contracts. [Backend setup and judging scenarios](backend/README.md)
+
+### What 2.0 adds to the app and the board
+
+- **Ministry board → «غرفة التنسيق».** A live view of the orchestrator and its five agents (eligibility, behavioral, city intelligence, resource, follow-up). It shows each district's gap, the resource agent's options compared under the same budget and staff limits, one-click approval, campaign monitoring with the 25% re-plan rule, and the measured impact against a comparison district. In demo mode a campaign can be played through with fictional residents. [Details](backend/README.md#the-ministry-coordination-room)
+- **App → «رسائل عون».** The follow-up agent's invitations, Ministry campaigns in the person's district, day-before reminders, and a new invitation after a missed visit. The bell on the home screen opens it, and a card on the home screen shows anything that needs action.
+- **App → «رتّبي موعدك».** The person picks what makes the visit hard (work hours, no ride, distance, worry…) and what helps (evening, ride, step-free). The agents offer up to three real times, never the one just missed, and the person confirms one. A nurse callback is offered when they are worried.
+- **App → Settings.** Shows the preferences the agents keep and erases them with one button.
+- **Doctor portal → «العيادة».** Clinic staff mark each visit at their center **attended** (closes the referral; counted on the Ministry board) or **missed** (the follow-up agent invites the person to choose a new time straight away). The same section handles nurse-callback requests from the district and the referral priority of the doctor's own patients.
+- **Web demo (`/app`).** The same «رسائل عون» and «رتّبي موعدك» screens, a bell and a home card, all on the live server with an invented person. A booking made there also replaces the scripted visit on the home card.
+
+**The whole loop, end to end:** a new referral is reviewed by the eligibility agent → the follow-up agent's invitation appears in the app → the person arranges a time → the clinic marks it missed → a new invitation appears → the person rebooks → the clinic marks it attended → the app says complete and the Ministry board counts it.
 
 ## The four parts
 
@@ -13,7 +34,7 @@ agentX hackathon · Ministry of Health track (early screening in neighbourhoods)
 | **Call agents** رُفيدة / رفيد | ElevenLabs (`agents/`) | Phone call in Saudi dialect + 6 languages. Asks the one reason, solves it (ride, after-work time, mobile clinic, home visit, female doctor…), reads the plan back, books in Sehhaty. |
 | **Mobile app** | `mobile/` (Expo, React Native) | Care plan with cost, route (Google/Apple Maps, Uber, Careem, Darb), calendar, health notebook, medicines, doctor messages, neighbourhood awareness and events, «حيّ عون» game, neighbourhood walk, in-app voice assistant that reads everything aloud. |
 | **Doctor portal** | `backend/app/static/doctor.html` → `/doctor` | The doctor's patients, results, notes, medicines and messages. Results feed the app and the Ministry board. |
-| **Ministry board** | `backend/board/` → `/ministry/board` | Kingdom → region → city → district. Live counts from the pilot, **صوت الأحياء** (why people don't get screened, per district, and what worked), and interventions approved with one click that add real bookable times in the app. |
+| **Ministry board** | `backend/board/` → `/ministry/board` | Kingdom → region → city → district. Live counts from the pilot, **صوت الأحياء** (why people don't get screened, per district, and what worked), **غرفة التنسيق** (the 2.0 agents, campaigns and impact), and interventions approved with one click that add real bookable times in the app. |
 
 Everything goes through one server (`backend/`, FastAPI + SQLite), so a change in one interface shows in the others.
 
@@ -27,11 +48,12 @@ agents/              agent prompts (the source of truth for what each agent says
   elevenlabs/tools.json    every tool's full definition (webhook URL, parameters, descriptions)
 backend/             FastAPI server: webhook tools for the agents, patient API, doctor portal, Ministry board
   README.md          the server in detail (privacy, every endpoint, the call step by step, deploy)
-  board/             Ministry board source (Ministry.dc.html + live.js) → build.py → app/static/ministry.html
-  tests/             56 tests: python -m pytest -q
+  board/             Ministry board source (Ministry.dc.html + live.js + ops.html) → build.py → app/static/ministry.html
+  tests/             106 tests: python -m pytest -q (from backend/)
 mobile/              Expo app (README.md inside: structure, adding an agent, building on a phone)
 brand/               the logo: SVG + PNG, light / dark / navy versions, app icon
 prototypes/          the three interfaces as single HTML files (open in any browser, no server needed)
+tools/               build_app.py + live.js build /app; add_aoun2_web.py adds the 2.0 screens (aoun2_web.html/.js)
 render.yaml          one-click deploy of the server on Render
 ```
 
@@ -69,6 +91,7 @@ uvicorn app.main:create_app --factory --port 8000
 
 - Doctor portal: http://localhost:8000/doctor (demo doctors D01–D21; the demo password is in `backend/README.md`).
 - Ministry board: http://localhost:8000/ministry/board (`M01` / `aoun-ministry-2026` in demo mode).
+- In demo mode (`AOUN_DEMO_MODE=1`) both the board and the doctor portal open straight away, with no sign-in (the portal as د. ريم الشهري, D03). With demo mode off, the sign-in forms come back.
 - Tests: `python -m pytest -q`.
 
 After editing the board's design or `live.js`, run `python board/build.py`.
@@ -106,7 +129,7 @@ All four agents use the same core setup:
 - **Languages:** Arabic, English, Urdu, Hindi, Bengali, Filipino and Indonesian, each with its own voice.
 
 The agents live in the team's ElevenLabs account. To recreate them in another account:
-1. Create the webhook tools from `agents/elevenlabs/tools.json`. Each one sends the header `X-Aoun-Tool-Key` from an ElevenLabs secret that holds the server's `AOUN_TOOL_KEY`.
+1. Create the webhook tools from `agents/elevenlabs/tools.json`. Each one sends the header `X-Aoun-Key` from an ElevenLabs secret that holds the server's `AOUN_TOOL_KEY`.
 2. Create the client tools from the same file.
 3. Create each agent with its prompt from `agents/*.md` and its settings from `agents/elevenlabs/agents.json`.
 4. Put the new agent ids in `mobile/src/agents/*.ts` and in the server's `AOUN_AGENT_RUFAIDA` / `AOUN_AGENT_RAFEED`.
@@ -122,7 +145,7 @@ The model doesn't decide anything medical and never invents times. Slots, prices
 - No genetic results.
 - The agents see nothing from the person's record. The phone reads it aloud itself.
 
-**What the Ministry sees:** only counts per district built from fixed codes. Any count under 5 is hidden.
+**What the Ministry sees:** only counts per district built from fixed codes. Call-insight counts under 5 are hidden, and screening-program districts under 50 people are hidden.
 
 `backend/README.md` covers all of this in detail.
 

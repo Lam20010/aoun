@@ -1,9 +1,12 @@
 import { Redirect } from 'expo-router';
+import Constants from 'expo-constants';
 import { useApp } from '../src/store';
 
-// First open: the Sehhaty welcome, then the app home. The call with Rufaida opens only when the person
-// asks for it (home, visit plan or «أنا معك»); a real call from the Ministry rings as a normal phone call.
 export default function Index() {
   const welcomed = useApp((s) => s.welcomed);
+  // The iOS demo rings on a fresh launch. Returning from other screens never visits this route.
+  if (Constants.expoConfig?.extra?.simulatorCall) {
+    return <Redirect href={{ pathname: '/incoming', params: { intro: '1' } }} />;
+  }
   return <Redirect href={welcomed ? '/home' : '/welcome'} />;
 }

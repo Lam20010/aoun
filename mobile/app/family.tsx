@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { Screen } from '../src/ui/Screen';
 import { Icon, ICON } from '../src/ui/Icon';
@@ -17,19 +17,24 @@ const TREE = [['grand', 'grand', 'grand', 'grand'], ['parent', 'parent', 'aunt']
 const REL: Record<string, [string, string]> = { grand: ['الأجداد', 'Grandparent'], parent: ['الوالدين', 'Parent'], aunt: ['العم/الخال', 'Aunt/uncle'], me: ['أنا', 'Me'], sib: ['الإخوة', 'Sibling'] };
 
 export default function Family() {
+  const patient = useApp((s) => s.me?.patient);
+  return <FamilyForm key={patient ?? 'loading'} />;
+}
+
+function FamilyForm() {
   const { t, lang } = useT();
   const me = useApp((s) => s.me);
   const companion = useApp((s) => s.plan?.prefs.includes('companion_reminders'));
   const [cat, setCat] = useState<Catalog | null>(null);
-  const [codes, setCodes] = useState<string[]>([]);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const codes = draft ?? me?.family_history ?? [];
   const [saved, setSaved] = useState(false);
   const name = (x: { ar: string; en: string }) => (lang === 'ar' ? x.ar : x.en);
 
   useEffect(() => { api.catalog().then(setCat).catch(() => {}); }, []);
-  useEffect(() => { if (me) setCodes(me.family_history); }, [me]);
 
-  const toggle = (k: string) => { setSaved(false); setCodes((c) => (c.includes(k) ? c.filter((x) => x !== k) : c.concat(k))); };
-  const save = useCallback(async () => { try { await api.family(codes); await refresh(); setSaved(true); } catch {} }, [codes]);
+  const toggle = (k: string) => { setSaved(false); setDraft(codes.includes(k) ? codes.filter((x) => x !== k) : [...codes, k]); };
+  const save = async () => { try { await api.family(codes); await refresh(); setSaved(true); } catch {} };
 
   useReadable([t('familyHistoryNote'), ...(me?.recommended ?? []).map(name)]);
 
@@ -80,8 +85,8 @@ export default function Family() {
         ))}
       </Card>
 
-      <Card style={{ gap: 10, backgroundColor: '#FFF6F0' }}>
-        <Row gap={8}><Icon d={ICON.alert} color="#C2410C" /><Txt size={16} weight="800" style={{ flex: 1 }}>{t('warningSigns')}</Txt></Row>
+      <Card style={{ gap: 10, backgroundColor: '#372315' }}>
+        <Row gap={8}><Icon d={ICON.alert} color="#F79D79" /><Txt size={16} weight="800" style={{ flex: 1 }}>{t('warningSigns')}</Txt></Row>
         {(cat?.symptoms ?? []).map((s) => (
           <View key={s.key} style={{ gap: 4 }}>
             <Txt size={14}>{name(s)}</Txt>

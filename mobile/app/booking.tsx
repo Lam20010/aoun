@@ -29,33 +29,34 @@ const local = (s: Slot) => new Date(new Date(s.iso).getTime() + 3 * 3600000);
 const placeOf = (s: Slot): Place => s.kind === 'mobile_clinic' ? 'mobile' : s.kind === 'home_visit' ? 'home'
   : s.facility_kind === 'hospital' ? 'hospital' : s.facility_kind === 'private_clinic' || s.facility_kind === 'private_hospital' ? 'private' : 'phc';
 const KIND_ICON: Record<Place, string> = { any: ICON.pin, phc: ICON.plus, hospital: 'M4 21V5h10v16M14 9h6v12M8 9h2M8 13h2M8 17h2M7 3h4', mobile: ICON.car, home: ICON.home, private: ICON.shield };
-const KIND_BG: Record<Place, string> = { any: C.mintSoft, phc: C.mintSoft, hospital: '#E1EBF3', mobile: '#FFF3DC', home: C.yellow, private: '#FBEBD5' };
+const KIND_BG: Record<Place, string> = { any: C.mintSoft, phc: C.mintSoft, hospital: '#162837', mobile: '#372C15', home: C.yellow, private: '#372915' };
 const km = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * 0.91) * 111;
 const BASE: F = { area: 'mine', place: 'any', facility: null, time: 'any', days: 'any', cost: 'any', female: false, wheelchair: false, sort: 'soon' };
 
 export default function Booking() {
-  const { t, rtl, lang, locale, pick } = useT();
+  const { t, lang, locale, pick } = useT();
   const T = (ar: string, en: string) => (lang === 'ar' ? ar : en);
   const insets = useSafeAreaInsets();
   const me = useApp((s) => s.me);
   const [districts, setDistricts] = useState<{ key: string; ar: string; en: string }[]>([]);
   const [facilities, setFacilities] = useState<Facility[]>([]);
   useEffect(() => { api.catalog().then((c) => { setDistricts(c.districts ?? []); setFacilities((c as unknown as { facilities?: Facility[] }).facilities ?? []); }).catch(() => {}); }, []);
-  const [f, setF] = useState<F>(BASE);
+  const [applied, setF] = useState<F | null>(null);
+  const f = useMemo(() => applied ?? { ...BASE, female: me?.gender === 'f' }, [applied, me?.gender]);
   const [draft, setDraft] = useState<F>(BASE);
   const [sheet, setSheet] = useState(false);
-  const [femaleSet, setFemaleSet] = useState(false);
-  // Women see women doctors first; they can switch it off.
-  useEffect(() => { if (me && !femaleSet) { setF((x) => ({ ...x, female: me.gender === 'f' })); setFemaleSet(true); } }, [me, femaleSet]);
   const [slots, setSlots] = useState<Slot[] | null>(null);
-  const [day, setDay] = useState<string | null>(null);
+  const [selectedDay, setDay] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => {
-    setSlots(null);
-    api.slots({ days: 14, district: 'all', private: true }).then((r) => setSlots(r.slots)).catch(() => setSlots([]));
-  }, []);
-  useEffect(() => { load(); }, [load]);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api.slots({ days: 14, district: 'all', private: true })
+      .then(({ slots }) => { if (active) setSlots(slots); })
+      .catch(() => { if (active) setSlots([]); });
+    return () => { active = false; };
+  }, [revision]);
 
   const home = useMemo(() => facilities.find((x) => x.kind === 'phc' && x.district === me?.district), [facilities, me?.district]);
   const match = useCallback((s: Slot, x: F) => {
@@ -89,7 +90,7 @@ export default function Booking() {
     filtered.forEach((s) => m.set(dayKey(s), (m.get(dayKey(s)) ?? 0) + 1));
     return Array.from(m.entries());
   }, [filtered]);
-  useEffect(() => { if (days.length && (!day || !days.some(([d]) => d === day))) setDay(days[0][0]); }, [days, day]);
+  const day = days.some(([d]) => d === selectedDay) ? selectedDay : days[0]?.[0] ?? null;
   const shown = useMemo(() => {
     const list = filtered.filter((s) => dayKey(s) === day);
     if (f.sort === 'cheap') return [...list].sort((a, b) => (a.cost?.you_pay ?? 0) - (b.cost?.you_pay ?? 0) || a.iso.localeCompare(b.iso));
@@ -125,7 +126,8 @@ export default function Booking() {
           router.replace('/plan');
         } catch (e) {
           Alert.alert(t('bookThis'), e instanceof ApiError && e.status === 409 ? t('slotTaken') : t('offline'));
-          load();
+          setSlots(null);
+          setRevision((current) => current + 1);
         } finally { setBusy(false); }
       } },
     ]);
@@ -149,7 +151,7 @@ export default function Booking() {
       {items.map(([k, label]) => { const on = value === k;
         return (
           <Pressable key={k} onPress={() => onPick(k)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-            style={[s.opt, { backgroundColor: on ? C.dark : C.white, borderColor: on ? C.dark : C.line }]}>
+            style={[s.opt, { backgroundColor: on ? C.dark : C.card, borderColor: on ? C.dark : C.line }]}>
             <Txt size={13} weight="700" color={on ? C.white : C.ink} center lines={1}>{label}</Txt>
           </Pressable>
         ); })}
@@ -181,7 +183,7 @@ export default function Booking() {
       <HScroll gap={8} style={{ marginHorizontal: -20 }}>
         {quick.map((q) => (
           <Pressable key={q.key} onPress={q.flip} accessibilityRole="switch" accessibilityState={{ checked: q.on }}
-            style={[s.chip, { backgroundColor: q.on ? C.tealMid : C.white, borderColor: q.on ? C.tealMid : C.line }]}>
+            style={[s.chip, { backgroundColor: q.on ? C.tealMid : C.card, borderColor: q.on ? C.tealMid : C.line }]}>
             {q.on && <Icon d={ICON.check} size={13} color={C.dark} width={2.6} />}
             <Txt size={13} weight="700" color={q.on ? C.dark : C.ink}>{q.label}</Txt>
           </Pressable>
@@ -291,10 +293,10 @@ export default function Booking() {
 }
 
 const s = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.white, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 12, minHeight: 60 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 12, minHeight: 60 },
   badge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.teal, paddingHorizontal: 5, justifyContent: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: R.pill, borderWidth: 1.5, paddingVertical: 8, paddingHorizontal: 14 },
-  day: { backgroundColor: C.white, borderRadius: 18, paddingVertical: 8, width: 62, alignItems: 'center', gap: 2 },
+  day: { backgroundColor: C.card, borderRadius: 18, paddingVertical: 8, width: 62, alignItems: 'center', gap: 2 },
   count: { minWidth: 22, borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
   kind: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   scrim: { flex: 1, backgroundColor: 'rgba(0,35,54,.35)' },
@@ -302,8 +304,8 @@ const s = StyleSheet.create({
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.line },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   opt: { width: '31.6%', borderRadius: 14, borderWidth: 1.5, paddingVertical: 11, paddingHorizontal: 6 },
-  rowOpt: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.white, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, padding: 12 },
+  rowOpt: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, padding: 12 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
   radioIn: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.teal },
-  toggles: { backgroundColor: C.white, borderRadius: 16, padding: 12, gap: 10 },
+  toggles: { backgroundColor: C.card, borderRadius: 16, padding: 12, gap: 10 },
 });

@@ -29,9 +29,9 @@ export function PlanMap({ slot, height = 230, title }: { slot: Slot; height?: nu
 
 function Drawn({ height }: { height: number }) {
   return (
-    <View style={{ height, borderRadius: 22, overflow: 'hidden', backgroundColor: '#E8F1EC' }}>
+    <View style={{ height, borderRadius: 22, overflow: 'hidden', backgroundColor: '#1D3025' }}>
       <Svg width="100%" height={height} viewBox="0 0 340 230">
-        <Rect x="0" y="0" width="340" height="230" fill="#E8F1EC" />
+        <Rect x="0" y="0" width="340" height="230" fill="#1D3025" />
         <Path d="M0 160 H340 M120 0 V230 M0 60 H340 M250 0 V230" stroke="#FFFFFF" strokeWidth="14" />
         <Path d="M60 190 H120 V60 H230" stroke={C.tealMid} strokeWidth="5" fill="none" strokeLinecap="round" />
         <Circle cx="60" cy="190" r="10" fill={C.blue} />

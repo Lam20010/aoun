@@ -29,11 +29,11 @@ export default function MapScreen() {
   if (walk) {
     return (
       <Screen title={t('walk')}>
-        <View style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: '#E8F1EC' }}>
+        <View style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: '#1D3025' }}>
           <Svg width="100%" height={240} viewBox="0 0 340 240">
-            <Rect x="0" y="0" width="340" height="240" fill="#E8F1EC" />
+            <Rect x="0" y="0" width="340" height="240" fill="#1D3025" />
             <Path d="M0 170 H340 M120 0 V240 M0 70 H340 M250 0 V240" stroke="#FFFFFF" strokeWidth="14" />
-            <Rect x="270" y="90" width="60" height="60" rx="10" fill="#CFE6C8" />
+            <Rect x="270" y="90" width="60" height="60" rx="10" fill="#1F3518" />
             <Path d="M60 200 H250 V120 H290" stroke={C.lime} strokeWidth="5" fill="none" strokeLinecap="round" strokeDasharray="2 9" />
             <SC cx="60" cy="200" r="11" fill={C.blue} />
             <SC cx="290" cy="120" r="13" fill={C.lime} />

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from app.db import seed_demo
 
 TOOL = {"X-Aoun-Key": "tool-key-for-tests-123"}
 ADMIN = {"X-Admin-Key": "admin-key-for-tests-456"}
@@ -23,7 +24,13 @@ def client(tmp_path):
                  phone_enc_key=Fernet.generate_key().decode(), db_path=str(tmp_path / "t.db"),
                  elevenlabs_api_key="", phone_number_id="", agent_rafeed="a1", agent_rufaida="a2",
                  token_ttl_minutes=60, demo_now="2026-11-26T09:00:00+03:00")
-    return TestClient(create_app(s))
+    app = create_app(s)
+    # Exercise production authentication with an explicitly provisioned synthetic referral feed.
+    seed_demo(app.state.db, app.state.vault)
+    try:
+        yield TestClient(app)
+    finally:
+        app.state.db.close()
 
 
 _n = [0]

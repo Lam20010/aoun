@@ -16,6 +16,9 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from .coordination.common import clock
+from .coordination.access_campaigns import release_ride
+from .coordination.individual import booking_followup
 from . import catalog, link, sehhaty
 from .translate import localize
 from .security import hash_token, new_id, secrets_token
@@ -117,9 +120,30 @@ def plan_for_case(db, case_id: str, call_id: str | None = None) -> dict:
         """SELECT p.* FROM call_plans p JOIN call_sessions s ON s.id = p.call_id
            WHERE s.case_id = ? ORDER BY s.created_at DESC LIMIT 1""", case_id)
     ride = _ride_view(plan, slot) if plan else None
-    if ride and ride["mode"] == "car":
+    if confirmed and ride is None:
+        support = db.one("""SELECT sr.kind,sr.status FROM support_requests sr JOIN bookings b ON b.id=sr.booking_id
+                            WHERE b.case_id=? AND b.status='confirmed'""", case_id)
+        if support and support["kind"] == "car":
+            ride = {"mode":"car", "party":"alone", "pickup_minutes":30, "status":support["status"]}
+    if plan and ride and ride["mode"] == "car":
         ride["pickup_minutes"] = plan["pickup_minutes"] or 30
     case = db.one("SELECT screening, status, resident_id FROM cases WHERE id = ?", case_id)
+    attended = None
+    result_ids = []
+    if case["status"] == "completed":
+        attended = db.one("""SELECT b.id,s.start_local,s.doctor_id,s.facility_id FROM bookings b
+                             JOIN slots s ON s.id=b.slot_id WHERE b.case_id=? AND b.status='attended'
+                             ORDER BY s.start_local DESC, b.id LIMIT 1""", case_id)
+    if attended:
+        links = db.all("SELECT record_id FROM booking_results WHERE booking_id=? ORDER BY record_id", attended["id"])
+        result_ids = [row["record_id"] for row in links]
+        # Older doctor-entered results have a completion receipt and a day, but no booking link.
+        if not links and db.one("SELECT 1 FROM clinic_receipts WHERE event_id=?", "result-" + attended["id"]):
+            matching = db.all("""SELECT id FROM records WHERE resident_id=? AND screening=? AND source='aoun'
+                                 AND doctor_id=? AND facility_id=? AND substr(taken_at,1,10)=? ORDER BY id""",
+                              case["resident_id"], case["screening"], attended["doctor_id"],
+                              attended["facility_id"], attended["start_local"][:10])
+            result_ids = [row["id"] for row in matching]
     scr = catalog.SCREENINGS.get(case["screening"], {})
     person = db.one("SELECT * FROM residents WHERE id = ?", case["resident_id"])
     ref = db.one("SELECT sehhaty_ref FROM bookings WHERE case_id = ? AND status = 'confirmed'", case_id) if confirmed else None
@@ -127,7 +151,7 @@ def plan_for_case(db, case_id: str, call_id: str | None = None) -> dict:
             "sehhaty_ref": ref["sehhaty_ref"] if ref else None,
             "prefs": [p for p in ((plan["prefs"] if plan else "") or "").split(",") if p],
             "screening": case["screening"], "screening_ar": scr.get("ar", ""), "screening_en": scr.get("en", ""),
-            "case_status": case["status"]}
+            "case_status": case["status"], "result_ids": result_ids, "attended_slot_at": attended["start_local"] if attended else None}
 
 
 def _two(enc: str | None, vault) -> tuple[str, str]:
@@ -152,7 +176,7 @@ def record_view(r, vault, files: list) -> dict:
             "unit": r["unit"], "flag": r["flag"], "range": test, "title_ar": title_ar, "title_en": title_en,
             "summary_ar": sum_ar, "summary_en": sum_en, "taken_at": r["taken_at"], "source": r["source"],
             "facility": {"id": f["id"], "kind": f["kind"], "name_ar": f["name_ar"], "name_en": f["name_en"]},
-            "doctor": {"name_ar": doc["name_ar"], "name_en": doc["name_en"]} if doc else None,
+            "doctor": {"id": doc["id"], "name_ar": doc["name_ar"], "name_en": doc["name_en"]} if doc else None,
             "files": [x for x in files if x["record_id"] == r["id"]]}
 
 
@@ -225,8 +249,14 @@ def demo_patient(body: DemoIn, request: Request):
                    "2027-06-30" if prof["insurer"] else None))
         c.execute("INSERT INTO cases (id,resident_id,screening,due,due_date,cohort_entry) VALUES (?,?,?,?,?,?)",
                   (cid, rid, "diabetes", 1, "2026-10-20", "2026-10-20"))
+        c.execute("INSERT INTO screening_program VALUES (?,?)", (cid, _now().isoformat()))
         c.execute("INSERT INTO patient_tokens VALUES (?,?,?)", (hash_token(token), rid, _now().isoformat()))
         seed_history(c, vault, rid)
+        # A new referral from Sehhaty: the eligibility agent reviews it now, so the follow-up agent's invitation
+        # reaches the app on the next coordination cycle instead of waiting for the batch.
+        from .coordination.individual import identify
+        from .coordination.common import clock as coordination_clock
+        identify(c, cid, coordination_clock(request.app.state.settings))
     return {"token": token, "patient": rid}
 
 
@@ -251,7 +281,7 @@ def me(request: Request, p=Depends(current_patient)):
     recommended = list(dict.fromkeys([case["screening"]] + [catalog.FAMILY_TO_SCREENING[c] for c in codes
                                                            if c in catalog.FAMILY_TO_SCREENING]
                                      + catalog.routine_for(p["age_band"], p["gender"] or "f")))
-    return {"patient": p["id"], "district": p["district"], "district_ar": catalog.DISTRICTS[p["district"]][0],
+    return {"patient": p["id"], "case_id": case["id"] if case else None, "district": p["district"], "district_ar": catalog.DISTRICTS[p["district"]][0],
             "district_en": catalog.DISTRICTS[p["district"]][1], "language": p["language"], "gender": p["gender"],
             "age_band": p["age_band"], "family_history": codes, "calls_ok": bool(p["contact_permission"]), "sehhaty": sehhaty.client().profile(p, request.app.state.vault.decrypt(p["phone_enc"])),
             "recommended": [{"key": k, "ar": catalog.SCREENINGS[k]["ar"], "en": catalog.SCREENINGS[k]["en"],
@@ -281,6 +311,11 @@ def set_calls(body: CallsIn, request: Request, p=Depends(current_patient)):
     the app still works and the chat assistant still answers when they open it."""
     with request.app.state.db.tx() as c:
         c.execute("UPDATE residents SET contact_permission = ? WHERE id = ?", (int(body.on), p["id"]))
+        if not body.on:
+            from .coordination.device import revoke
+            revoke(c,p["id"])
+            c.execute("""UPDATE outreach SET status='cancelled' WHERE status='pending'
+                         AND case_id IN (SELECT id FROM cases WHERE resident_id=?)""", (p["id"],))
     return {"calls_ok": body.on}
 
 
@@ -339,15 +374,23 @@ def slots(request: Request, days: int = 14, female: bool = False, district: str 
 def book(body: BookIn, request: Request, p=Depends(current_patient)):
     """Book or move the appointment. The old place goes back to the pool in the same transaction."""
     db = request.app.state.db
-    case = open_case(db, p["id"])
+    now = clock(request.app.state.settings)
     with db.tx() as c:
+        case = open_case(db, p["id"])
+        if case is None or case["status"] not in ("open", "booked") or not case["due"]:
+            raise HTTPException(409, "screening_not_open")
         slot = c.execute("SELECT * FROM slots WHERE id = ?", (body.slot_id,)).fetchone()
         if slot is None or slot["district"] not in catalog.DISTRICTS or slot["screening"] not in (case["screening"], "general"):
             raise HTTPException(404, "slot_not_found")
+        old = c.execute("SELECT * FROM bookings WHERE case_id = ? AND status = 'confirmed'", (case["id"],)).fetchone()
+        if old is not None and old["slot_id"] == body.slot_id:
+            return plan_for_case(db, case["id"])
+        if datetime.fromisoformat(slot["start_local"]) <= now:
+            raise HTTPException(409, "slot_in_past")
         if c.execute("UPDATE slots SET remaining = remaining - 1 WHERE id = ? AND remaining > 0", (slot["id"],)).rowcount != 1:
             raise HTTPException(409, "slot_taken")
-        old = c.execute("SELECT * FROM bookings WHERE case_id = ? AND status = 'confirmed'", (case["id"],)).fetchone()
         if old is not None:
+            release_ride(c, old["id"], cancelled=True)
             c.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (old["id"],))
             c.execute("UPDATE slots SET remaining = remaining + 1 WHERE id = ?", (old["slot_id"],))
         for h in c.execute("SELECT * FROM holds WHERE case_id = ? AND status = 'held'", (case["id"],)).fetchall():
@@ -359,6 +402,7 @@ def book(body: BookIn, request: Request, p=Depends(current_patient)):
         c.execute("UPDATE cases SET status = 'booked' WHERE id = ?", (case["id"],))
         c.execute("INSERT INTO events VALUES (?,?,?,?,?,?,?)",
                   (new_id("ev"), case["id"], bid, "booking_confirmed" if old is None else "booking_moved", "app", None, _now().isoformat()))
+        booking_followup(c, case["id"], bid, slot["start_local"], clock(request.app.state.settings))
         if old is None:
             link.record(c, p["district"], "booked")
     return plan_for_case(db, case["id"])
@@ -372,9 +416,11 @@ def cancel(request: Request, p=Depends(current_patient)):
         old = c.execute("SELECT * FROM bookings WHERE case_id = ? AND status = 'confirmed'", (case["id"],)).fetchone()
         if old is None:
             raise HTTPException(404, "no_booking")
+        release_ride(c, old["id"], cancelled=True)
         c.execute("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (old["id"],))
         c.execute("UPDATE slots SET remaining = remaining + 1 WHERE id = ?", (old["slot_id"],))
         c.execute("UPDATE cases SET status = 'open' WHERE id = ?", (case["id"],))
+        c.execute("UPDATE outreach SET status='cancelled' WHERE booking_id=? AND status='pending'", (old["id"],))
         link.record(c, p["district"], "cancelled")
     return plan_for_case(db, case["id"])
 

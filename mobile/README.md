@@ -3,6 +3,16 @@
 Native React Native app (Expo) with the same design as the prototype, and the live ElevenLabs agents:
 the booking call (رُفيدة / رفيد) and the in-app assistant («يا رفيدة»).
 
+## Layout (a companion to Sehhaty)
+
+Four tabs, like Sehhaty but simpler:
+- **الرئيسية:** a navy header with a greeting, quick actions and the agent inline. You can type or talk to it, tap a suggestion that fits where you are in your plan, and see its last reply right there. Below that are your next visit, your plan progress, your care team (your doctor and your voice assistant), what's new in your district, and awareness.
+- **مواعيدي:** upcoming and previous visits.
+- **عافيتي:** walking minutes, the district challenge, «حيّ عون», «وقت الإبرة؟» and awareness.
+- **ملفي:** your Sehhaty identity (masked), care plan, record, medicines, results, messages, family and settings.
+
+The agent's floating bar shows on every tab except home, where the agent sits at the top instead.
+
 ## Structure
 
 ```
@@ -88,6 +98,8 @@ every screen follow. They can also pick it in settings. Arabic and Urdu read rig
 - **«خطة الرعاية»** (`app/care.tsx`): from booking to result.
 - **«شكل رفيدة»** (`app/avatar.tsx`): hair or hijab, ghutra or shemagh, beard, skin, expression, glasses and colours.
 - **«أنا معك»** (`app/assistant.tsx`): everything the assistant can open; tap the assistant's face on the bar.
+- **«رسائل عون»** (`app/inbox.tsx`): what the 2.0 follow-up agent delivered: invitations, Ministry campaigns in the district, reminders, and a new invitation after a missed visit. Each message leads to the next step.
+- **«رتّبي موعدك»** (`app/offers.tsx`): the person picks a reason and what helps; the server's behavioral and resource agents return up to three real times (never the one just missed). Nothing is booked until the person confirms. Preferences are saved only with «احفظي تفضيلاتي», and Settings shows them and erases them.
 
 ## Home, booking and the assistant
 
@@ -108,5 +120,5 @@ The app shows the Sehhaty account (masked ID, insurance) in Settings, with a dem
 - Location is sent once to the Aoun server, which keeps only the distance.
 - Only settings and the booked plan are saved on the phone. Calls are not saved.
 - The phone keeps one random token for the person in secure storage; no name, ID or phone number is in the app.
-- Reminders are local notifications; nothing goes to a push server.
+- Medicine and appointment reminders use local notifications. Optional incoming screening calls use encrypted Expo push tokens registered by the patient in Settings.
 - Report files open through a one-time link that works for 5 minutes.

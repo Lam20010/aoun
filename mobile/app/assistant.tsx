@@ -40,6 +40,9 @@ export default function Assistant() {
     [T('رسائل الطبيب', 'Doctor messages'), ICON.chat, go('/messages')],
     [T('حيّ عون', 'Aoun district'), ICON.game, go('/game')],
     [T('وقت الإبرة؟ وضع التشتيت', 'Needle time? Calm mode'), ICON.spark, go('/game?mode=calm')],
+    [T('رسائل عون: الدعوات والتذكيرات', 'Aoun inbox: invitations and reminders'), ICON.bell, go('/inbox')],
+    [T('رتّبي موعدك حسب ظروفك', 'Arrange a visit around what suits you'), ICON.sliders, go('/offers')],
+    [T('اكتبي لرفيدة عن موعدك', 'Message Rufaydah about your visit'), ICON.chat, go('/screening-chat')],
     [T(`ترتيب موعدي مع ${name}`, `Arrange my visit with ${name}`), ICON.phone, go('/incoming')],
     [T(`شكل ${name}`, `How ${name} looks`), ICON.heart, go('/avatar')],
     [T('الإعدادات', 'Settings'), ICON.sliders, go('/settings')],
@@ -54,7 +57,7 @@ export default function Assistant() {
       <Row gap={8} style={{ paddingHorizontal: 20, marginTop: 12 }}>
         <Pressable onPress={send} accessibilityRole="button" accessibilityLabel={T('إرسال', 'Send')}><Circle size={44} bg={C.tealMid}><Icon d={rtl ? ICON.arrowLeft : 'M5 12h14M13 6l6 6-6 6'} color={C.white} /></Circle></Pressable>
         <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={send} placeholder={T('اكتبي لها…', 'Type here…')} placeholderTextColor={C.muted}
-          style={{ flex: 1, height: 46, borderRadius: 23, backgroundColor: C.white, paddingHorizontal: 16, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }} />
+          style={{ flex: 1, height: 46, borderRadius: 23, backgroundColor: C.card, paddingHorizontal: 16, fontSize: 16, color: C.ink, textAlign: rtl ? 'right' : 'left' }} />
       </Row>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}>
         {rows.map(([label, d, on], i) => (

@@ -171,7 +171,7 @@ def band(r) -> str:
 
 
 def _plan(c, call_id):
-    c.execute("INSERT OR IGNORE INTO call_plans (call_id) VALUES (?)", (call_id,))
+    c.execute("INSERT INTO call_plans (call_id) VALUES (?) ON CONFLICT DO NOTHING", (call_id,))
     return c.execute("SELECT * FROM call_plans WHERE call_id = ?", (call_id,)).fetchone()
 
 
@@ -219,6 +219,7 @@ def _session(request: Request, conversation_id: str):
         cutoff = (_now_utc() - timedelta(minutes=DEMO_CLAIM_MINUTES)).isoformat()
         with db.tx() as c:
             cand = c.execute("""SELECT id FROM call_sessions WHERE conv_hash IS NULL AND status = 'active'
+                                AND NOT EXISTS (SELECT 1 FROM app_calls a WHERE a.call_id=call_sessions.id)
                                 AND created_at >= ? ORDER BY created_at DESC LIMIT 1""", (cutoff,)).fetchone()
             if cand:
                 c.execute("UPDATE call_sessions SET conv_hash = ? WHERE id = ?", (ch, cand["id"]))
@@ -331,15 +332,19 @@ def get_appointment(body: Empty, request: Request):
                          (s["case_id"], s["id"])).fetchone():
             _event(c, s["case_id"], "call_answered", detail=s["id"])
             link.record_case(c, s["case_id"], "answered")
+    from .coordination.dialogue import configured
+    permission = db.one("""SELECT cp.allow_model FROM care_permissions cp JOIN cases sc ON sc.resident_id=cp.resident_id
+                           WHERE sc.id=?""", s["case_id"])
+    allow_turn = bool(permission and permission["allow_model"] and configured())
     h = db.one("""SELECT h.status, sl.* FROM holds h JOIN slots sl ON sl.id = h.slot_id
                   WHERE h.call_id = ?""", s["id"])
     if h is None or h["status"] != "held":
-        return {"held": False, "district": DISTRICT_AR.get(_case(db, s["case_id"])["district"], ""),
+        return {"held": False, "allow_coordinate_turn": allow_turn, "district": DISTRICT_AR.get(_case(db, s["case_id"])["district"], ""),
                 "message": "No appointment is held. Ask what time suits them and use get_solutions with reason work_hours."}
     district = _case(db, s["case_id"])["district"]
     person = _person(db, s["case_id"])
     ins = catalog.insurance(person)
-    return {"held": True, **_slot_view(h, person), "district": DISTRICT_AR.get(district, ""),
+    return {"held": True, "allow_coordinate_turn": allow_turn, **_slot_view(h, person), "district": DISTRICT_AR.get(district, ""),
             "booked_through": "Sehhaty (the appointment will appear in their Sehhaty app too)",
             "insurance_on_file": bool(ins), "insurance_copay_percent": ins["copay_pct"] if ins else None,
             "message": "Say you arranged a simple check-up, then the day, time and center, that it is free through "
@@ -354,9 +359,13 @@ def confirm_booking(body: ConfirmIn, request: Request):
     with db.tx() as c:
         if c.execute("SELECT 1 FROM bookings WHERE case_id = ? AND status = 'confirmed'",
                      (s["case_id"],)).fetchone():
-            b = c.execute("""SELECT b.id, sl.* FROM bookings b JOIN slots sl ON sl.id = b.slot_id
+            b = c.execute("""SELECT b.id AS booking_id, sl.* FROM bookings b JOIN slots sl ON sl.id = b.slot_id
                              WHERE b.case_id = ? AND b.status = 'confirmed'""", (s["case_id"],)).fetchone()
-            return {"status": "confirmed", "booking_ref": b["id"], **_slot_view(b, _person(db, s["case_id"])), "replayed": True}
+            return {"status": "confirmed", "booking_ref": b["booking_id"], **_slot_view(b, _person(db, s["case_id"])), "replayed": True}
+        from .coordination.common import case_context, eligibility
+        current = case_context(c, s["case_id"])
+        if not current["contact_permission"] or eligibility(current, _demo_now(request)) != "eligible":
+            raise HTTPException(409, "screening_not_open")
         hold = c.execute("SELECT * FROM holds WHERE call_id = ?", (s["id"],)).fetchone()
 
         if body.choice == "held":
@@ -384,6 +393,9 @@ def confirm_booking(body: ConfirmIn, request: Request):
         _event(c, s["case_id"], "booking_confirmed", booking_id=bid)
         link.record(c, c.execute("SELECT r.district FROM cases x JOIN residents r ON r.id = x.resident_id WHERE x.id = ?", (s["case_id"],)).fetchone()["district"], "booked")
         slot = c.execute("SELECT * FROM slots WHERE id = ?", (slot_id,)).fetchone()
+        from .coordination.individual import booking_followup
+        from .coordination.common import clock
+        booking_followup(c, s["case_id"], bid, slot["start_local"], clock(request.app.state.settings))
         plan = _plan(c, s["id"])
         if slot["kind"] == "home_visit" and plan["ride_mode"]:
             c.execute("UPDATE call_plans SET ride_mode = NULL, ride_party = NULL, pickup_minutes = NULL WHERE call_id = ?", (s["id"],))
@@ -450,6 +462,8 @@ def send_booking_text(request: Request, case_id: str, slot, lang: str) -> bool:
     if not st.sms_ready:
         return False
     phone = request.app.state.vault.decrypt(_case(db, case_id)["phone_enc"])
+    if phone == "SIMULATED":
+        return False
     try:
         r = httpx.post(f"https://api.twilio.com/2010-04-01/Accounts/{st.twilio_sid}/Messages.json",
                        data={"To": phone, "From": st.twilio_from, "Body": text},
@@ -480,6 +494,13 @@ def send_location_link(body: Empty, request: Request):
     s = _session(request, body.conversation_id)
     st = request.app.state.settings
     db = request.app.state.db
+    with db.tx() as c:
+        row = c.execute("SELECT location FROM app_calls WHERE call_id=?", (s["id"],)).fetchone()
+        if row:
+            if row["location"] == "idle":
+                c.execute("UPDATE app_calls SET location='asked' WHERE call_id=?", (s["id"],))
+            return {"status":"in_app","location":row["location"] if row["location"]!="idle" else "asked",
+                    "message":"The app asks the resident directly. Continue without location if they decline."}
     from .demo import ask_in_app  # the prototype page answers on the phone itself (demo mode only)
     if st.demo_mode:
         answer = ask_in_app(request, s["id"])
@@ -495,6 +516,8 @@ def send_location_link(body: Empty, request: Request):
     sent = False
     if st.sms_ready and st.public_base_url:
         phone = request.app.state.vault.decrypt(_case(db, s["case_id"])["phone_enc"])
+        if phone == "SIMULATED":
+            return {"sent": False, "message": "Use the registered district for the rehearsal."}
         text = f"عون - وزارة الصحة: لمشاركة موقعك مرة وحدة اضغط {st.public_base_url}/l/{code}"
         try:
             r = httpx.post(f"https://api.twilio.com/2010-04-01/Accounts/{st.twilio_sid}/Messages.json",
@@ -565,6 +588,18 @@ def get_solutions(body: SolutionsIn, request: Request):
 
     options = []
     with db.tx() as c:
+        if body.reason in (Reason.work_hours, Reason.far, Reason.transport) and c.execute(
+                "SELECT 1 FROM screening_program WHERE case_id=?", (s["case_id"],)).fetchone():
+            from .coordination.individual import ranked_slots
+            from .coordination.common import trace
+            saved = c.execute("SELECT * FROM behavior_memory WHERE case_id=?", (s["case_id"],)).fetchone()
+            ranked = ranked_slots(c, case, now,
+                                  evening=body.reason == Reason.work_hours or bool(saved and saved["evening"]),
+                                  ride=body.reason == Reason.transport or bool(saved and saved["ride"]),
+                                  step_free=bool(saved and saved["step_free"]))
+            if ranked:
+                picked = [r for r in ranked if held is None or r["id"] != held["id"]][:MAX_OPTIONS]
+            trace(c, "resource", "search_slots", s["case_id"], "voice_barrier_and_preferences", now)
         if rule is None and held is not None:
             options.append({"choice": "held", **_slot_view(held, person)})
         for r in picked:
@@ -617,7 +652,7 @@ def get_solutions(body: SolutionsIn, request: Request):
 
 def _sync_support(c, case_id, plan):
     """Keep the ride on the booking in step with the plan (only once something is booked)."""
-    b = c.execute("""SELECT b.id, sl.transport FROM bookings b JOIN slots sl ON sl.id = b.slot_id
+    b = c.execute("""SELECT b.id, b.slot_id, sl.transport FROM bookings b JOIN slots sl ON sl.id = b.slot_id
                      WHERE b.case_id = ? AND b.status = 'confirmed'""", (case_id,)).fetchone()
     if b is None or not plan["ride_mode"]:
         return None
@@ -625,6 +660,11 @@ def _sync_support(c, case_id, plan):
         status = "metro_plan_sent"
     else:
         status = "ride_requested" if b["transport"] else "ride_unavailable"
+    from .coordination.access_campaigns import claim_ride, release_ride
+    if plan["ride_mode"] == "car" and b["transport"]:
+        claim_ride(c, b["id"], b["slot_id"])
+    else:
+        release_ride(c, b["id"])
     kind = plan["ride_mode"] + (":" + plan["ride_party"] if plan["ride_mode"] == "car" else "")
     c.execute("""INSERT INTO support_requests VALUES (?,?,?,?)
                  ON CONFLICT(booking_id) DO UPDATE SET kind = excluded.kind, status = excluded.status""",
@@ -700,11 +740,11 @@ def request_nurse_callback(body: NurseCallbackIn, request: Request):
     s = _session(request, body.conversation_id)
     db = request.app.state.db
     with db.tx() as c:
-        c.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?)",
-                  (new_id("tk"), s["case_id"], "nurse_callback", body.topic.value,
-                   (_now_utc() + timedelta(hours=1)).isoformat(), "pending"))
-        _event(c, s["case_id"], "nurse_callback_requested", detail=body.topic.value)
-        link.record_case(c, s["case_id"], "nurse", body.topic.value)
+        from .coordination.followup import callback
+        _, created = callback(c, s["case_id"], body.topic.value, _now_utc() + timedelta(hours=1))
+        if created:
+            _event(c, s["case_id"], "nurse_callback_requested", detail=body.topic.value)
+            link.record_case(c, s["case_id"], "nurse", body.topic.value)
     return {"status": "scheduled", "callback": "within one hour"}
 
 
@@ -716,11 +756,14 @@ def opt_out(body: Empty, request: Request):
         c.execute("""UPDATE residents SET contact_permission = 0
                      WHERE id = (SELECT resident_id FROM cases WHERE id = ?)""", (s["case_id"],))
         c.execute("UPDATE tasks SET state = 'cancelled' WHERE case_id = ? AND state = 'pending'", (s["case_id"],))
+        from .coordination.device import revoke
+        revoke(c, c.execute("SELECT resident_id FROM cases WHERE id=?", (s["case_id"],)).fetchone()["resident_id"])
         hold = c.execute("SELECT * FROM holds WHERE call_id = ? AND status = 'held'", (s["id"],)).fetchone()
         if hold:
             c.execute("UPDATE slots SET remaining = remaining + 1 WHERE id = ?", (hold["slot_id"],))
             c.execute("UPDATE holds SET status = 'released' WHERE id = ?", (hold["id"],))
         c.execute("UPDATE call_sessions SET outcome = 'opted_out' WHERE id = ?", (s["id"],))
+        c.execute("UPDATE outreach SET status='cancelled' WHERE case_id=? AND status='pending'", (s["case_id"],))
         _event(c, s["case_id"], "opted_out")
         link.record_case(c, s["case_id"], "opted_out")
     return {"status": "opted_out", "message": "Confirm kindly that they will not be called again, then say goodbye."}

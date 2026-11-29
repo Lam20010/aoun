@@ -90,16 +90,54 @@ def test_doctor_login_needs_the_code(c):
     assert c.get("/doctor/api/me").status_code == 401
 
 
+def test_result_for_one_selected_visit_cannot_complete_two_referrals(c):
+    h = patient(c)
+    plan = book_first(c, h)
+    did = plan["slot"]["doctor"]["id"]
+    me = c.get("/patient/me", headers=h).json()["patient"]
+    dh = doctor(c, did)
+    visit = next(a for a in c.get("/doctor/api/me", headers=dh).json()["appointments"] if a["patient"] == me)
+    db = c.app.state.db
+    with db.tx() as conn:
+        conn.execute("""INSERT INTO cases(id,resident_id,screening,due,due_date,cohort_entry,status)
+                        SELECT 'second-case',resident_id,screening,due,due_date,cohort_entry,status
+                        FROM cases WHERE id=(SELECT case_id FROM bookings WHERE id=?)""", (visit["booking_id"],))
+        other = conn.execute("SELECT id FROM slots WHERE doctor_id=? AND id<>? ORDER BY start_local LIMIT 1",
+                             (did, plan["slot"]["id"])).fetchone()
+        conn.execute("""INSERT INTO bookings(id,case_id,slot_id,offer_id,status,confirmed_at)
+                        SELECT 'second-visit','second-case',?,'second-offer','confirmed',confirmed_at
+                        FROM bookings WHERE id=?""", (other["id"], visit["booking_id"]))
+    path = f"/doctor/api/patients/{me}/results"
+    sample = {"screening": "diabetes", "values": [{"test_key": "hba1c", "value": "5.9"}]}
+    assert c.post(path, headers=dh, json=sample).status_code == 409
+    after = c.post(path, headers=dh, json={**sample, "booking_id": visit["booking_id"]})
+    assert after.status_code == 200
+    assert db.one("SELECT status FROM bookings WHERE id='second-visit'")["status"] == "confirmed"
+    assert db.one("SELECT status FROM bookings WHERE id=?", visit["booking_id"])["status"] == "attended"
+
+
 def test_results_notes_files_meds_and_messages_reach_the_app(c):
     h = patient(c)
     plan = book_first(c, h)
     did = plan["slot"]["doctor"]["id"]
     me = c.get("/patient/me", headers=h).json()["patient"]
     dh = doctor(c, did)
+    booked = next(a for a in c.get("/doctor/api/me", headers=dh).json()["appointments"] if a["patient"] == me)
+    before = c.get("/patient/records", headers=h).json()["records"]
+    unknown = c.post(f"/doctor/api/patients/{me}/results", headers=dh, json={
+        "booking_id": "different-visit", "screening": "diabetes", "values": [{"test_key": "hba1c", "value": "6.1"}]})
+    assert unknown.status_code == 404
+    assert c.get("/patient/records", headers=h).json()["records"] == before
     r = c.post(f"/doctor/api/patients/{me}/results", headers=dh,
                json={"screening": "diabetes", "values": [{"test_key": "hba1c", "value": "6.1"}], "summary": "ما قبل السكري"})
     assert r.status_code == 200
     rec_id = r.json()["records"][0]
+    assert c.get("/patient/plan", headers=h).json()["result_ids"] == [rec_id]
+    more = c.post(f"/doctor/api/patients/{me}/results", headers=dh, json={
+        "booking_id": booked["booking_id"], "screening": "diabetes",
+        "values": [{"test_key": "hba1c", "value": "5.9"}]})
+    assert more.status_code == 200
+    assert set(c.get("/patient/plan", headers=h).json()["result_ids"]) == {rec_id, more.json()["records"][0]}
     assert c.post(f"/doctor/api/patients/{me}/notes", headers=dh, json={"body": "نعيد الفحص بعد ٦ أشهر"}).status_code == 200
     f = c.post(f"/doctor/api/patients/{me}/files", headers=dh, json={
         "filename": "report.pdf", "mime": "application/pdf", "data_b64": base64.b64encode(PDF).decode(), "record_id": rec_id})

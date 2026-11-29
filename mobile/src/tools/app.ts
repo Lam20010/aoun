@@ -11,6 +11,7 @@ const SCREENS: Record<string, string> = {
   home: '/home', notebook: '/notebook', results: '/notebook?seg=results', preferences: '/notebook?seg=prefs',
   family: '/family', settings: '/settings', map: '/map', game: '/game', needle: '/game?mode=calm', walk: '/walk', care: '/care', avatar: '/avatar', plan: '/plan',
   booking: '/booking', record: '/record', medicines: '/meds', messages: '/messages',
+  appointments: '/appointments', wellbeing: '/wellbeing', file: '/file', inbox: '/inbox', offers: '/offers',
 };
 const LANG_CODES: Lang[] = ['ar', 'en', 'ur', 'hi', 'bn', 'fil', 'id'];
 

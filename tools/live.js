@@ -35,7 +35,7 @@
     this.secT = setInterval(() => this.setState({ sec: this.state.sec + 1 }), 1000);
     this.callOn = true; this.callEnded = false; this.locShown = false;
     const my = this.seq;
-    Promise.all([sdk(), post('/demo/start', { voice, lang: this.state.lang })]).then(([EL, d]) => {
+    Promise.all([sdk(), post('/demo/start', window.__aounP ? { voice, lang: this.state.lang, p: window.__aounP } : { voice, lang: this.state.lang })]).then(([EL, d]) => {
       if (my !== this.seq || !this.callOn) return;
       this.demoK = d.k;
       return EL.Conversation.startSession({

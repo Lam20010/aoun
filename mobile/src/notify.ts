@@ -15,9 +15,24 @@ export async function askPermission(): Promise<boolean> {
   return r.granted;
 }
 
+// A presenter can send a single local invitation, then switch to the iPhone Home Screen.
+export const demoCallId = 'aoun-demo-incoming-call';
+
+export async function scheduleDemoCall(lang: Lang): Promise<boolean> {
+  if (!(await askPermission())) return false;
+  await Notifications.scheduleNotificationAsync({
+    identifier: demoCallId,
+    content: { title: t(lang, 'female'), body: t(lang, 'incoming'), sound: 'default' },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 12, repeats: false },
+  });
+  return true;
+}
+
 /** Replace all Aoun reminders with the current medicines and appointment. */
 export async function scheduleAll(meds: Med[], plan: Plan | null, lang: Lang): Promise<number> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(scheduled.filter(r => r.identifier !== demoCallId)
+    .map(r => Notifications.cancelScheduledNotificationAsync(r.identifier)));
   let n = 0;
   for (const m of meds.filter((x) => x.active)) {
     const name = lang === 'ar' ? m.name_ar : m.name_en;
