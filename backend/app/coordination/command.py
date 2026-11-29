@@ -137,7 +137,7 @@ def overview(state):
         camps = [_campaign(c, row, now) for row in rows]
         callbacks = c.execute("SELECT COUNT(*) AS n FROM tasks WHERE type='nurse_callback' AND state='pending'").fetchone()["n"]
         log = [dict(r) for r in c.execute("""SELECT agent,action,entity_id,reason,at FROM agent_trace
-                                             WHERE entity_id LIKE 'camp_%' ORDER BY at DESC,id DESC LIMIT 14""").fetchall()]
+                                             WHERE entity_id LIKE ? ORDER BY at DESC,id DESC LIMIT 14""", ("camp%",)).fetchall()]
         for item in log:
             camp = next((x for x in camps if x["id"] == item["entity_id"]), None)
             item["district_ar"] = camp["district_ar"] if camp else ""
