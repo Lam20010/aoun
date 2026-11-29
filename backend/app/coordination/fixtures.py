@@ -36,7 +36,8 @@ def seed(db, vault, now):
                 people.append((rid, district, "45-54", "ar", encrypted, int(permitted)))
                 referred = now.date() + timedelta(days=-(i % 90 + 1) if due else 60)
                 cases.append((cid, rid, "diabetes", int(due), referred.isoformat(), now.date().isoformat()))
-                members.append((cid, now.isoformat()))
+                # The fictional pilot has been running for a month, so a campaign approved today has a baseline window.
+                members.append((cid, (now - timedelta(days=30)).isoformat()))
                 if permitted and i % 7 != 0:
                     memory.append((cid, reason, int(reason == "work_hours"),
                                   int(reason == "transport"), 0, now.isoformat()))

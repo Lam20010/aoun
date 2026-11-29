@@ -1,6 +1,7 @@
 """Build the Ministry board page served at /ministry/board.
 
-Source: Ministry.dc.html (the board design from the presentation) + live.js (sign-in and live data).
+Source: Ministry.dc.html (the board design from the presentation) + live.js (sign-in and live data)
++ ops.html (the 2.0 coordination room: the orchestrator, five agents, campaigns and impact).
 Output: ../app/static/ministry.html (assets are in ../app/static/board/).
 
     python board/build.py
@@ -239,10 +240,12 @@ def build():
     assert FLOAT in src
     rep = "    <!-- ================= التقارير ================= -->"
     assert rep in src
-    src = src.replace(rep, CALLS + rep)
+    ops = (HERE / "ops.html").read_text(encoding="utf-8")
+    src = src.replace(rep, CALLS + ops + rep)
     tab0 = "['stats', 'الإحصائيات', 'M4 20V10M10 20V4M16 20v-7M22 20H2'], "
     assert tab0 in src
-    src = src.replace(tab0, tab0 + "['calls', 'صوت الأحياء', 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 10v1a7 7 0 0 1-14 0v-1M12 18v3'], ")
+    src = src.replace(tab0, tab0 + "['calls', 'صوت الأحياء', 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 10v1a7 7 0 0 1-14 0v-1M12 18v3'], "
+                      "['ops', 'غرفة التنسيق', 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5M12 8v4l3 2'], ")
 
     helmet = re.search(r"<helmet>(.*?)</helmet>", src, re.S).group(1)
     logic = re.search(r'<script type="text/x-dc"[^>]*>(.*?)</script>', src, re.S).group(1)

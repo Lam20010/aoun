@@ -1,0 +1,97 @@
+<!--A2-CARD-->
+            <sc-if value="{{a2.card.show}}" hint-placeholder-val="{{ true }}">
+              <button sc-camel-on-click="{{a2.card.open}}" class="ao-in" style="border: 1.5px solid {{a2.card.edge}}; border-radius: 22px; padding: 14px 16px; background: #FFFFFF; display: flex; flex-direction: column; gap: 6px; text-align: right; cursor: pointer; font-family: inherit">
+                <span style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: {{a2.card.ink}}">
+                  <svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a2.card.d}}"></path></svg>{{a2.card.kicker}}</span>
+                <b style="font-size: 18px; color: #0F2E30; line-height: 1.35">{{a2.card.title}}</b>
+                <span style="font-size: 13px; color: #3A5658; line-height: 1.6">{{a2.card.body}}</span>
+                <span style="align-self: flex-start; margin-top: 4px; background: #2F6F70; color: #FFFFFF; font-size: 14px; font-weight: 700; border-radius: 14px; padding: 9px 16px">{{a2.card.cta}}</span>
+              </button>
+            </sc-if>
+<!--/A2-CARD-->
+<!--A2-SHEET-->
+  <!-- ================= عون 2.0: رسائل عون ورتّبي موعدك ================= -->
+  <sc-if value="{{a2.show}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(15,46,48,.35); display: flex; flex-direction: column; justify-content: flex-end; z-index: 21">
+      <button sc-camel-on-click="{{a2.close}}" aria-label="إغلاق" style="flex: 0 0 50px; border: none; background: transparent; cursor: pointer"></button>
+      <div class="ao-in ao-scroll" style="flex: 1; overflow-y: auto; background: #F4FAF8; border-radius: 26px 26px 0 0; padding: 12px 16px 30px; display: flex; flex-direction: column; gap: 10px">
+        <span style="width: 36px; height: 5px; border-radius: 3px; background: #C7DAD7; align-self: center"></span>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <b style="font-size: 22px; color: #0F2E30">{{a2.title}}</b>
+          <button sc-camel-on-click="{{a2.close}}" style="border: none; background: transparent; color: #0F2E30; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 40px">تم</button>
+        </div>
+        <div style="display: flex; background: #FFFFFF; border-radius: 14px; padding: 4px">
+          <sc-for list="{{a2.tabs}}" as="at" hint-placeholder-count="2">
+            <button sc-camel-on-click="{{at.pick}}" style="flex: 1; border: none; border-radius: 11px; padding: 9px; background: {{at.bg}}; color: {{at.ink}}; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit">{{at.label}}</button>
+          </sc-for>
+        </div>
+        <sc-if value="{{a2.hasStatus}}" hint-placeholder-val="{{ true }}">
+          <div style="border-radius: 18px; padding: 12px 14px; background: {{a2.status.bg}}; display: flex; flex-direction: column; gap: 3px">
+            <b style="font-size: 15px; color: #0F2E30">{{a2.status.title}}</b>
+            <span style="font-size: 13px; color: #3A5658; line-height: 1.6">{{a2.status.body}}</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{a2.hasNote}}" hint-placeholder-val="{{ false }}"><span role="status" style="font-size: 13px; color: #8A2A1C; background: #FDECE7; border-radius: 12px; padding: 8px 12px">{{a2.note}}</span></sc-if>
+
+        <!-- inbox -->
+        <sc-if value="{{a2.isInbox}}" hint-placeholder-val="{{ true }}">
+          <sc-for list="{{a2.msgs}}" as="am" hint-placeholder-count="3">
+            <div style="background: #FFFFFF; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+              <span style="display: flex; align-items: center; gap: 10px">
+                <span style="width: 34px; height: 34px; border-radius: 17px; background: {{am.chip}}; color: {{am.ink}}; display: flex; align-items: center; justify-content: center; flex: none"><svg width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{am.d}}"></path></svg></span>
+                <span style="display: flex; flex-direction: column"><b style="font-size: 15px; color: #0F2E30">{{am.title}}</b><span style="font-size: 11px; color: #5A7375">{{am.when}}</span></span>
+              </span>
+              <span style="font-size: 13px; color: #3A5658; line-height: 1.6">{{am.body}}</span>
+              <sc-if value="{{am.hasCta}}" hint-placeholder-val="{{ true }}"><button sc-camel-on-click="{{am.go}}" style="align-self: flex-start; border: none; background: #2F6F70; color: #FFFFFF; font-size: 13px; font-weight: 700; border-radius: 12px; padding: 8px 14px; cursor: pointer; font-family: inherit">{{am.cta}}</button></sc-if>
+            </div>
+          </sc-for>
+          <sc-if value="{{a2.noMsgs}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #5A7375; background: #FFFFFF; border-radius: 16px; padding: 12px 14px; line-height: 1.6">ما وصلتك رسائل بعد. أول ما يصير فحصك مستحق أو تعتمد الوزارة مواعيد في حيّك، توصلك هنا.</span></sc-if>
+        </sc-if>
+
+        <!-- arrange -->
+        <sc-if value="{{a2.isArrange}}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{a2.canArrange}}" hint-placeholder-val="{{ true }}">
+            <b style="font-size: 15px; color: #0F2E30">١. وش أكثر شي يصعّب عليك الفحص؟</b>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px">
+              <sc-for list="{{a2.barriers}}" as="ab" hint-placeholder-count="7">
+                <button sc-camel-on-click="{{ab.pick}}" aria-pressed="{{ab.on}}" style="border: 1.5px solid {{ab.edge}}; background: {{ab.bg}}; color: {{ab.ink}}; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit">{{ab.label}}</button>
+              </sc-for>
+            </div>
+            <b style="font-size: 15px; color: #0F2E30">٢. وش يسهّل عليك؟</b>
+            <div style="background: #FFFFFF; border-radius: 16px">
+              <sc-for list="{{a2.toggles}}" as="ag" hint-placeholder-count="4">
+                <button sc-camel-on-click="{{ag.flip}}" aria-pressed="{{ag.on}}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; border: none; border-bottom: 1px solid #EEF2F1; background: transparent; padding: 11px 14px; cursor: pointer; font-family: inherit; text-align: right">
+                  <span style="display: flex; flex-direction: column"><span style="font-size: 14px; color: #0F2E30">{{ag.label}}</span><span style="font-size: 11px; color: #5A7375">{{ag.hint}}</span></span>
+                  <span style="width: 44px; height: 26px; border-radius: 13px; background: {{ag.track}}; position: relative; flex: none"><span style="position: absolute; top: 3px; {{ag.side}}: 3px; width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF"></span></span>
+                </button>
+              </sc-for>
+            </div>
+            <button sc-camel-on-click="{{a2.search}}" style="border: none; background: #2F6F70; color: #FFFFFF; font-size: 15px; font-weight: 700; border-radius: 16px; padding: 12px; cursor: pointer; font-family: inherit">{{a2.searchLabel}}</button>
+          </sc-if>
+          <sc-if value="{{a2.hasOffers}}" hint-placeholder-val="{{ false }}">
+            <b style="font-size: 15px; color: #0F2E30">{{a2.offersTitle}}</b>
+            <sc-for list="{{a2.offers}}" as="ao" hint-placeholder-count="3">
+              <div style="background: #FFFFFF; border: 1.5px solid {{ao.edge}}; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+                <sc-if value="{{ao.best}}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; font-size: 11px; font-weight: 700; color: #FFFFFF; background: #2F6F70; border-radius: 8px; padding: 2px 8px">الأنسب لك</span></sc-if>
+                <b style="font-size: 17px; color: #0F2E30">{{ao.day}}</b>
+                <span style="font-size: 15px; font-weight: 700; color: #2F6F70">{{ao.time}}</span>
+                <span style="font-size: 13px; color: #3A5658">{{ao.place}}</span>
+                <span style="font-size: 12px; color: #5A7375">{{ao.tags}}</span>
+                <button sc-camel-on-click="{{ao.confirm}}" style="align-self: stretch; margin-top: 6px; border: none; background: #0F2E30; color: #FFFFFF; font-size: 14px; font-weight: 700; border-radius: 12px; padding: 10px; cursor: pointer; font-family: inherit">{{ao.label}}</button>
+              </div>
+            </sc-for>
+          </sc-if>
+          <sc-if value="{{a2.hasSupport}}" hint-placeholder-val="{{ false }}">
+            <div style="background: #FFF6E0; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+              <b style="font-size: 14px; color: #0F2E30">{{a2.support.title}}</b>
+              <span style="font-size: 13px; color: #3A5658; line-height: 1.6">{{a2.support.body}}</span>
+              <sc-if value="{{a2.support.canAsk}}" hint-placeholder-val="{{ true }}"><button sc-camel-on-click="{{a2.support.ask}}" style="align-self: flex-start; border: 1.5px solid #2F6F70; background: #FFFFFF; color: #2F6F70; font-size: 13px; font-weight: 700; border-radius: 12px; padding: 8px 14px; cursor: pointer; font-family: inherit">اطلبي اتصال ممرضة</button></sc-if>
+              <sc-if value="{{a2.support.asked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; font-weight: 700; color: #2F6F70">وصل طلبك لفريق الرعاية ✓</span></sc-if>
+            </div>
+          </sc-if>
+        </sc-if>
+        <span style="font-size: 11px; color: #5A7375; text-align: center; line-height: 1.6">من خادم عون مباشرة · ملف تجريبي ببيانات وهمية · ما يُحجز شي إلا بعد تأكيدك</span>
+      </div>
+    </div>
+  </sc-if>
+<!--/A2-SHEET-->

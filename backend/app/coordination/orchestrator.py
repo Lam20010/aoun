@@ -15,6 +15,8 @@ class Orchestrator:
         self.vault = vault
         self.db = db
         self.settings = settings
+        self.last_cycle = None
+        self.cycles = 0
 
     def discover(self, c, now):
         # The synthetic Sehhaty feed supplies the due flag. Reading a referral never grants contact consent.
@@ -65,6 +67,8 @@ class Orchestrator:
                 trace(c, "city_intelligence", "review_outcomes", row["id"], observed["next_action"], now)
             result = followup.deliver(c, now)
         device.dispatch(self.db, self.vault, now)
+        self.cycles += 1
+        self.last_cycle = {"at": now.isoformat(), **result}
         return result
 
 

@@ -201,6 +201,19 @@ h4{margin:22px 0 8px;font-size:var(--fs-lg);font-weight:600}
 @media (max-width:1180px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}}
 @media (max-width:860px){#app{grid-template-columns:1fr}.side{position:static;height:auto;gap:14px}.nav{flex-direction:row;flex-wrap:wrap}.nav .cap,.side .foot small,.doc{display:none}.side .foot{margin-top:0}.main{padding:16px}}
 @media (max-width:560px){.grid2,.facts{grid-template-columns:1fr 1fr}.thead{display:none}.appt{grid-template-columns:minmax(0,1fr) auto}.appt .scr,.appt .st{display:none}}
+.clin{padding:0 18px 16px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}
+@media (max-width:1100px){.clin{grid-template-columns:1fr}}
+.clin h3{font-size:var(--fs-md);margin:6px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.clin h3 small{color:var(--muted);font-weight:400;font-size:var(--fs-xs)}
+.cday{font-size:var(--fs-xs);color:var(--muted);font-weight:600;padding:10px 0 4px;border-bottom:1px solid var(--line-2)}
+.vrow{display:grid;grid-template-columns:minmax(0,1.3fr) 70px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:var(--fs-sm)}
+.vrow .who b{display:block}.vrow .who small,.vrow .tm small{display:block;color:var(--muted);font-size:var(--fs-xs)}
+.vrow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.vrow .wait{font-size:var(--fs-xs);color:var(--muted)}
+.vrow select{width:auto;padding:3px 8px;font-size:var(--fs-xs)}
+.cbrow{padding:10px 0;border-bottom:1px solid var(--line-2);font-size:var(--fs-sm);display:flex;flex-direction:column;gap:6px}
+.cbrow .acts{display:flex;gap:6px}
+.cnote{font-size:var(--fs-xs);color:var(--muted);line-height:1.6;margin-top:8px}
 </style>
 </head>
 <body>
@@ -255,6 +268,7 @@ h4{margin:22px 0 8px;font-size:var(--fs-lg);font-weight:600}
       <div class="cap" data-t="menu"></div>
       <button data-v="dash" class="on"><svg class="ico"><use href="#i-grid"/></svg><span data-t="today"></span></button>
       <button data-v="appts"><svg class="ico"><use href="#i-cal"/></svg><span data-t="appointments"></span></button>
+      <button data-v="clinic"><svg class="ico"><use href="#i-check"/></svg><span data-t="clinicNav"></span><span class="badge hide" id="navCb"></span></button>
       <button data-v="record"><svg class="ico"><use href="#i-heart"/></svg><span data-t="record"></span></button>
       <button data-v="chat"><svg class="ico"><use href="#i-chat"/></svg><span data-t="messages"></span><span class="badge hide" id="navMsgs"></span></button>
       <button data-v="meds"><svg class="ico"><use href="#i-pill"/></svg><span data-t="meds"></span></button>
@@ -292,6 +306,15 @@ h4{margin:22px 0 8px;font-size:var(--fs-lg);font-weight:600}
         <div class="list" id="appts"></div>
       </div>
       <div class="card" id="pcard"><div class="empty" data-t="pickPatient"></div></div>
+    </div>
+
+    <div class="card" id="clinicCard">
+      <div class="sec"><h2 data-t="clinicTitle"></h2><small id="clinicSub"></small></div>
+      <div class="clin">
+        <div><h3><span data-t="clinicVisits"></span><small data-t="clinicVisitsNote"></small></h3><div id="cVisits"><div class="empty">…</div></div></div>
+        <div><h3><span data-t="clinicCallbacks"></span><small id="cbDistrict"></small></h3><div id="cCallbacks"><div class="empty">…</div></div>
+          <div class="cnote" data-t="clinicPrivacy"></div></div>
+      </div>
     </div>
 
     <div class="card" id="work"><div class="empty" data-t="pickPatientWork"></div></div>
@@ -333,6 +356,14 @@ const T = {
     hospital:'مستشفى', private_clinic:'عيادة خاصة', lab:'مختبر', phc:'مركز صحي',
     normal:'طبيعي', borderline:'حدّي', high:'مرتفع', low:'منخفض', positive:'إيجابي', negative:'سلبي',
     identity:'الهوية (من صحتي)', insurance:'التأمين', insClass:'فئة {c} · تحمّل {p}٪', noInsurance:'بدون تأمين', cost:'تكلفة الزيارة', free:'مجاني', youPay:'{n} ريال على المراجع', sehhatyRef:'رقم الموعد في صحتي', freeSehhaty:'مجاني · صحتي', privatePaid:'خاص · {n} ريال', translatedLbl:'مترجمة', showOriginal:'عرض الأصل', showTranslation:'عرض الترجمة', female_doctor:'طبيبة', wheelchair_center:'يدعم الكرسي المتحرك', home_test:'فحص منزلي', companion_reminders:'مرافق يستلم التذكير', now:'الآن', minAgo:'قبل {n} د', hrAgo:'قبل {n} س',
+    clinicNav:'العيادة', clinicTitle:'العيادة: الحضور وطلبات الاتصال', clinicVisits:'زيارات المركز', clinicVisitsNote:'من يومين إلى أسبوع قدام',
+    clinicCallbacks:'طلبات اتصال من ممرضة', clinicPrivacy:'تظهر هنا كنية الشخص فقط. فتح السجل الصحي يبقى لطبيبه المحجوز معه. تسجيل الحضور أو الغياب يُرسل لوكيل المتابعة: الغياب يرسل للشخص دعوة لاختيار وقت جديد، والحضور يغلق الإحالة ويُحسب في لوحة الوزارة.',
+    cAttended:'حضر', cMissed:'لم يحضر', cWaiting:'يُسجَّل الحضور بعد بدء الموعد', cConfirmed:'محجوز', cAttendedPill:'حضر · أُغلقت الإحالة', cMissedPill:'غاب · أُرسلت دعوة جديدة',
+    cMobile:'عيادة متنقلة', cRide:'مع توصيل', cMine:'مراجعك', cWith:'مع {d}', cPriority:'الأولوية', pRoutine:'عادية', pExpedited:'مستعجلة',
+    cNoVisits:'ما فيه زيارات في هالفترة.', cNoCallbacks:'ما فيه طلبات اتصال الآن.', cReached:'تم الاتصال', cNoAnswer:'لم يرد',
+    cAsked:'طلب {t}', cTopic:'سؤال عن الفحص', cDoneMissed:'سُجّل الغياب، ووصلت الشخص دعوة لاختيار وقت جديد.', cDoneAttended:'سُجّل الحضور وأُغلقت الإحالة.',
+    cDoneReached:'أُغلق الطلب.', cDoneNoAnswer:'نعيد المحاولة بعد ساعتين.', cDonePriority:'تحدّثت الأولوية.', eNotStarted:'ما بدأ الموعد بعد.',
+    cSub:'{f} · الوقت {n}',
   },
   en: {
     aoun:'Aoun', portal:'Doctor portal', ministry:'Aoun · Ministry of Health', loginNote:'Sign in with your Aoun doctor ID and password.', doctorId:'Doctor ID', password:'Password', signIn:'Sign in', signInTitle:'Sign in', show:'Show', hide:'Hide',
@@ -361,6 +392,14 @@ const T = {
     hospital:'Hospital', private_clinic:'Private clinic', lab:'Lab', phc:'Health center',
     normal:'Normal', borderline:'Borderline', high:'High', low:'Low', positive:'Positive', negative:'Negative',
     identity:'Identity (from Sehhaty)', insurance:'Insurance', insClass:'Class {c} · {p}% co-pay', noInsurance:'No insurance', cost:'Visit cost', free:'Free', youPay:'Patient pays SAR {n}', sehhatyRef:'Sehhaty appointment no.', freeSehhaty:'Free · Sehhaty', privatePaid:'Private · SAR {n}', translatedLbl:'Translated', showOriginal:'Show original', showTranslation:'Show translation', female_doctor:'Female doctor', wheelchair_center:'Wheelchair access', home_test:'Home test', companion_reminders:'Companion gets reminders', now:'now', minAgo:'{n} min ago', hrAgo:'{n} h ago',
+    clinicNav:'Clinic', clinicTitle:'Clinic: attendance and callbacks', clinicVisits:'Visits at this center', clinicVisitsNote:'two days back to a week ahead',
+    clinicCallbacks:'Nurse callback requests', clinicPrivacy:'Only an alias shows here. Opening the health record stays with the doctor the person booked. Reporting attendance goes to the follow-up agent: a miss sends the person an invitation to choose a new time; attendance closes the referral and counts on the Ministry board.',
+    cAttended:'Attended', cMissed:'Missed', cWaiting:'Report once the visit starts', cConfirmed:'Booked', cAttendedPill:'Attended · referral closed', cMissedPill:'Missed · new invitation sent',
+    cMobile:'Mobile clinic', cRide:'with a ride', cMine:'Your patient', cWith:'with {d}', cPriority:'Priority', pRoutine:'Routine', pExpedited:'Expedited',
+    cNoVisits:'No visits in this period.', cNoCallbacks:'No callback requests right now.', cReached:'Reached', cNoAnswer:'No answer',
+    cAsked:'Asked {t}', cTopic:'Question about the screening', cDoneMissed:'Miss recorded; the person was invited to choose a new time.', cDoneAttended:'Attendance recorded; referral closed.',
+    cDoneReached:'Request closed.', cDoneNoAnswer:'We will try again in two hours.', cDonePriority:'Priority updated.', eNotStarted:'The visit has not started yet.',
+    cSub:'{f} · time {n}',
   },
 };
 let lang = ls.get('aoun_dr_lang') === 'en' ? 'en' : 'ar';
@@ -394,7 +433,7 @@ function applyLang(){
 }
 function redraw(){
   if (!$('login').classList.contains('hide') && CFG) fillDoctors();
-  if (ME) { drawShell(); if (current) open(current, true); loadNoti(); }
+  if (ME) { drawShell(); if (current) open(current, true); loadNoti(); drawClinic(); }
 }
 
 function toast(x){const e=$('toast');e.textContent=x;e.classList.remove('hide');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.add('hide'),2600)}
@@ -402,7 +441,7 @@ async function api(path, opts={}){
   const r = await fetch('/doctor/api'+path, {...opts, headers:{'content-type':'application/json', ...(token?{authorization:'Bearer '+token}:{}) }});
   if (r.status===401){ token=''; ss.del('aoun_dr'); if (!window.__demoRetry) { window.__demoRetry = 1; demoLogin().then(ok => ok ? start().catch(()=>{}) : showLogin()); } else showLogin(); throw new Error('401'); }
   const j = await r.json().catch(()=>({}));
-  if (!r.ok) { toast(({genetic_results_are_not_stored:t('eGenetic'),file_too_large:t('eBig'),pdf_png_or_jpeg_only:t('eType'),not_your_patient:t('eNotYours')})[String(j.detail||'').split(':')[0]] || t('eGeneric')); throw new Error(j.detail); }
+  if (!r.ok) { toast(({genetic_results_are_not_stored:t('eGenetic'),file_too_large:t('eBig'),pdf_png_or_jpeg_only:t('eType'),not_your_patient:t('eNotYours'),visit_not_started:t('eNotStarted')})[String(j.detail||'').split(':')[0]] || t('eGeneric')); throw new Error(j.detail); }
   return j;
 }
 
@@ -434,6 +473,7 @@ document.querySelectorAll('#nav [data-v]').forEach(b=>b.onclick=()=>{
   const v=b.dataset.v; document.querySelectorAll('#nav [data-v]').forEach(x=>x.classList.toggle('on',x===b));
   if (v==='dash') return window.scrollTo({top:0,behavior:'smooth'});
   if (v==='appts') return $('apptCard').scrollIntoView({behavior:'smooth',block:'start'});
+  if (v==='clinic') { loadClinic(); return $('clinicCard').scrollIntoView({behavior:'smooth',block:'start'}); }
   if (!current) return toast(t('pickFirst'));
   tab = v; render(D); $('work').scrollIntoView({behavior:'smooth',block:'start'});
 });
@@ -461,12 +501,58 @@ $('readAll').onclick = () => { if (NOTI.length) ls.set(seenKey(), NOTI[0].at > n
 document.addEventListener('click', (e) => { if (!$('panel').contains(e.target) && e.target !== $('bell')) closePanel(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
 
+/* ---------- the clinic side of عون 2.0: attendance, nurse callbacks, referral priority ---------- */
+let CLIN = null, CB = null;
+async function loadClinic(){
+  try { [CLIN, CB] = await Promise.all([api('/clinic/visits'), api('/clinic/callbacks')]); drawClinic(); } catch(e){}
+}
+function drawClinic(){
+  if (!CLIN || !CB) return;
+  $('clinicSub').textContent = t('cSub', {f: pk(CLIN.facility,'name'), n: dt(CLIN.now)});
+  $('cbDistrict').textContent = pk(CB,'district');
+  $('navCb').textContent = CB.callbacks.length; $('navCb').classList.toggle('hide', !CB.callbacks.length);
+  let day = '';
+  $('cVisits').innerHTML = CLIN.visits.length ? CLIN.visits.map(v => {
+    const d = dy(v.start), head = d !== day ? `<div class="cday">${esc(d)}</div>` : ''; day = d;
+    const tags = [v.kind==='mobile_clinic'?t('cMobile'):'', v.ride?t('cRide'):'', v.mine?t('cMine'):t('cWith',{d:pk(v,'doctor')})].filter(Boolean).join(' · ');
+    const status = v.status==='attended' ? `<span class="pill gray">${t('cAttendedPill')}</span>`
+      : v.status==='missed' ? `<span class="pill amber">${t('cMissedPill')}</span>`
+      : v.reportable ? `<button class="btn small" data-out="completed" data-b="${esc(v.booking_id)}">${t('cAttended')}</button><button class="btn ghost small" data-out="missed" data-b="${esc(v.booking_id)}">${t('cMissed')}</button>`
+      : `<span class="wait">${t('cWaiting')}</span>`;
+    const prio = v.mine && v.status!=='attended' ? `<select aria-label="${t('cPriority')}" data-prio="${esc(v.case_id)}" data-p="${esc(v.patient)}">
+        <option value="routine" ${v.priority==='routine'?'selected':''}>${t('pRoutine')}</option><option value="expedited" ${v.priority==='expedited'?'selected':''}>${t('pExpedited')}</option></select>` : '';
+    return head + `<div class="vrow"><span class="who"><b>${esc(al(v.alias))}</b><small>${esc(pk(v,'screening'))}${tags?' · '+esc(tags):''}</small></span>
+      <span class="tm num">${tm(v.start)}</span><span class="s" style="font-size:var(--fs-xs);color:var(--muted)">${esc(v.center)}</span>
+      <span class="acts">${prio}${status}</span></div>`;
+  }).join('') : `<div class="empty">${t('cNoVisits')}</div>`;
+  $('cCallbacks').innerHTML = CB.callbacks.length ? CB.callbacks.map(x => `
+    <div class="cbrow"><div><b>${esc(al(x.alias))}</b> · <span class="num" dir="ltr">${esc(x.phone)}</span></div>
+      <small style="color:var(--muted)">${esc(t('cTopic'))} · ${esc(pk(x,'screening'))} · ${LANG[x.language]||esc(x.language)} · ${esc(t('cAsked',{t:dt(x.requested_at)}))}</small>
+      <div class="acts"><button class="btn small" data-cb="reached" data-id="${esc(x.id)}">${t('cReached')}</button><button class="btn ghost small" data-cb="no_answer" data-id="${esc(x.id)}">${t('cNoAnswer')}</button></div></div>`).join('')
+    : `<div class="empty">${t('cNoCallbacks')}</div>`;
+  document.querySelectorAll('#cVisits [data-out]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api('/clinic/visits/'+encodeURIComponent(b.dataset.b)+'/outcome', {method:'POST', body:JSON.stringify({outcome:b.dataset.out})});
+      toast(t(b.dataset.out==='missed'?'cDoneMissed':'cDoneAttended')); ME = await api('/me'); drawShell(); await loadClinic(); } catch(e){ b.disabled = false; }
+  });
+  document.querySelectorAll('#cCallbacks [data-cb]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api('/clinic/callbacks/'+encodeURIComponent(b.dataset.id), {method:'POST', body:JSON.stringify({outcome:b.dataset.cb})});
+      toast(t(b.dataset.cb==='reached'?'cDoneReached':'cDoneNoAnswer')); await loadClinic(); } catch(e){ b.disabled = false; }
+  });
+  document.querySelectorAll('#cVisits [data-prio]').forEach(sel => sel.onchange = async () => {
+    try { const r = await fetch('/v2/doctor/residents/'+encodeURIComponent(sel.dataset.p)+'/referrals/'+encodeURIComponent(sel.dataset.prio)+'/priority',
+        {method:'PUT', headers:{'content-type':'application/json', authorization:'Bearer '+token}, body:JSON.stringify({priority:sel.value})});
+      if (!r.ok) throw new Error(String(r.status)); toast(t('cDonePriority')); await loadClinic(); } catch(e){ toast(t('eGeneric')); }
+  });
+}
+
 async function start(){
   $('login').classList.add('hide'); $('app').classList.remove('hide');
   CAT = CAT || await api('/catalog');
   ME = await api('/me');
-  drawShell(); loadNoti();
-  clearInterval(start._p); start._p = setInterval(loadNoti, 30000);
+  drawShell(); loadNoti(); loadClinic();
+  clearInterval(start._p); start._p = setInterval(() => { loadNoti(); loadClinic(); }, 30000);
   if (current) open(current, true);
   else if (ME.appointments.length) open((ME.appointments.find(a=>a.status!=='attended')||ME.appointments[0]).patient);
 }

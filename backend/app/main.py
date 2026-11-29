@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from . import admin, demo, doctor, integrations, link, location, ministry, patient, tools, webhooks
-from .coordination import api as coordination, fixtures, intelligence_api, device
+from .coordination import api as coordination, clinic, command, fixtures, intelligence_api, device
 from .coordination.common import clock
 from .coordination.orchestrator import Orchestrator, lifespan
 from .config import Settings, load_settings
@@ -60,6 +60,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"ok": True}
 
     app.include_router(coordination.router)
+    app.include_router(command.router)
+    app.include_router(clinic.router)
     app.include_router(intelligence_api.router)
     app.include_router(device.router)
     app.include_router(tools.router)

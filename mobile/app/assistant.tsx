@@ -40,6 +40,8 @@ export default function Assistant() {
     [T('رسائل الطبيب', 'Doctor messages'), ICON.chat, go('/messages')],
     [T('حيّ عون', 'Aoun district'), ICON.game, go('/game')],
     [T('وقت الإبرة؟ وضع التشتيت', 'Needle time? Calm mode'), ICON.spark, go('/game?mode=calm')],
+    [T('رسائل عون: الدعوات والتذكيرات', 'Aoun inbox: invitations and reminders'), ICON.bell, go('/inbox')],
+    [T('رتّبي موعدك حسب ظروفك', 'Arrange a visit around what suits you'), ICON.sliders, go('/offers')],
     [T('اكتبي لرفيدة عن موعدك', 'Message Rufaydah about your visit'), ICON.chat, go('/screening-chat')],
     [T(`ترتيب موعدي مع ${name}`, `Arrange my visit with ${name}`), ICON.phone, go('/incoming')],
     [T(`شكل ${name}`, `How ${name} looks`), ICON.heart, go('/avatar')],

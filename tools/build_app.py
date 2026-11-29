@@ -2,7 +2,7 @@
 
 Usage: python tools/build_app.py <prototype.html> <live.js>
 Replaces the /_blob/ pictures and videos with /app/assets/, and appends live.js (the ElevenLabs
-wiring) after the prototype's logic class.
+wiring) after the prototype's logic class, then adds the 2.0 screens (add_aoun2_web.py).
 """
 import json
 import re
@@ -56,6 +56,8 @@ def main(src: str, live: str) -> None:
     end = tpl.rindex("</script>")
     tpl = tpl[:end] + Path(live).read_text(encoding="utf-8") + "\n" + tpl[end:]
     tpl = tpl.replace("<title>عون · iOS</title>", "<title>عون · تجربة حيّة</title>" + FIT)
+    from add_aoun2_web import inject  # the عون 2.0 screens: «رسائل عون» and «رتّبي موعدك»
+    tpl = inject(tpl)
     enc = json.dumps(tpl, ensure_ascii=False).replace("</", "<\\u002F")
     OUT.write_text(page[:i] + enc + "\n  " + page[k:], encoding="utf-8")
     print(OUT, OUT.stat().st_size)

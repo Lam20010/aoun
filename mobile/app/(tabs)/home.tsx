@@ -25,6 +25,7 @@ import { placeName } from '../../src/data/plan';
 import { demoFirstName } from '../../src/data/profile';
 import { L, Tip, tipsFor } from '../../src/data/awareness';
 import type { DistrictNews, Records } from '../../src/types';
+import type { InboxMessage, Journey } from '../../src/api';
 
 type Ev = { id: string; kind: string; start: string; end: string; title_ar: string; title_en: string; place_ar: string; place_en: string;
   lat: number; lon: number; who_ar: string; who_en: string; free: boolean; bookable?: boolean };
@@ -51,8 +52,12 @@ export default function Home() {
   const [rec, setRec] = useState<Records | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [ev, setEv] = useState<Ev | null>(null);
+  const [journey, setJourney] = useState<Journey | null>(null);
+  const [latest, setLatest] = useState<InboxMessage | null>(null);
   const load = useCallback(() => {
     setBusy(true);
+    api.journey().then(setJourney).catch(() => {});
+    api.inbox().then((b) => setLatest(b.messages[0] ?? null)).catch(() => {});
     refresh().then(() => setOffline(false)).catch(() => setOffline(true)).finally(() => setBusy(false));
     api.district().then((d) => setNews(d as never)).catch(() => {});
     api.records().then(setRec).catch(() => {});
@@ -83,7 +88,11 @@ export default function Home() {
   const steps = raw.map((x, i) => ({ ...x, done: raw.slice(0, i + 1).every((y) => y.done) }));
   const doneN = steps.filter((x) => x.done).length;
   const next = steps.find((x) => !x.done);
-  const nextText = !slot && !visited ? T('الخطوة الجاية: نحجز موعد فحصك', 'Next: book your check-up')
+  // عون 2.0: the follow-up agent's latest word for this person, and whether it needs them to act.
+  const stage = journey?.stage;
+  const actionable = stage === 'invited' || stage === 'missed';
+  const nextText = stage === 'missed' && !slot ? T('فاتك الموعد: اختاري وقتًا ثانيًا', 'You missed the visit: pick another time')
+    : !slot && !visited ? T('الخطوة الجاية: نحجز موعد فحصك', 'Next: book your check-up')
     : !plan?.confirmed && !visited ? T('الخطوة الجاية: أكّدي الموعد', 'Next: confirm the visit')
     : slot && !visited ? T(`الخطوة الجاية: فحصك ${when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`, `Next: your visit, ${when(slot.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}`)
     : !results.length ? T('الخطوة الجاية: الطبيب يراجع نتيجتك', 'Next: the doctor reviews your result')
@@ -128,7 +137,7 @@ export default function Home() {
         <Row style={{ justifyContent: 'space-between' }}>
           <Row gap={6}>
             <Pressable onPress={() => router.push('/assistant')} accessibilityRole="button" accessibilityLabel={t('assistantMenu')} hitSlop={6} style={s.topBtn}><Icon d={'M4 7h16M4 12h12M4 17h16'} size={22} color={C.white} /></Pressable>
-            <Pressable onPress={() => router.push('/messages')} accessibilityRole="button" accessibilityLabel={t('messages')} hitSlop={6} style={s.topBtn}><Icon d={ICON.bell} size={21} color={C.white} /></Pressable>
+            <Pressable onPress={() => router.push('/inbox')} accessibilityRole="button" accessibilityLabel={T('رسائل عون', 'Aoun inbox')} hitSlop={6} style={s.topBtn}><Icon d={ICON.bell} size={21} color={C.white} />{actionable && <View style={s.badge} />}</Pressable>
           </Row>
           {/* logo next to the name, like the cluster logo in Sehhaty */}
           <Row gap={8}>
@@ -187,12 +196,33 @@ export default function Home() {
             <View style={{ gap: 10 }}>
               <Txt size={20} weight="800">{t('noBooking')}</Txt>
               <Txt size={14} color={C.inkSoft}>{plan ? (lang === 'ar' ? plan.screening_ar : plan.screening_en) : ''}</Txt>
-              <Button title={t('pickTime')} onPress={() => router.push('/booking')} icon={<Icon d={ICON.calendar} color={C.white} size={16} />} />
+              <Button title={T('رتّبي موعدك حسب ظروفك', 'Arrange around what suits you')} onPress={() => router.push('/offers')} icon={<Icon d={ICON.sliders} color={C.white} size={16} />} />
+              <Button title={t('pickTime')} tone="ghost" onPress={() => router.push('/booking')} icon={<Icon d={ICON.calendar} size={16} />} />
               {me?.calls_ok !== false && <Button title={t('bookAppt')} tone="ghost" onPress={() => router.push('/incoming')} icon={<Icon d={ICON.phone} size={16} />} />}
             </View>
           )}
         </LinearGradient>
       </View>
+
+      {actionable && latest && (
+        <View style={{ paddingHorizontal: 20, marginTop: 12 }}>
+          <Card style={{ gap: 8, borderColor: stage === 'missed' ? '#5A3A14' : C.teal, borderWidth: 1.5 }} onPress={() => router.push('/inbox')}>
+            <Row gap={10}>
+              <Circle size={38} bg={stage === 'missed' ? C.yellow : C.mintSoft}><Icon d={stage === 'missed' ? ICON.clock : latest.campaign ? ICON.shield : ICON.bell} size={18} color={stage === 'missed' ? C.yellowInk : C.mint} /></Circle>
+              <View style={{ flex: 1 }}>
+                <Txt size={12} weight="700" color={stage === 'missed' ? C.yellowInk : C.mint}>{T('رسالة من عون', 'A message from Aoun')}</Txt>
+                <Txt size={16} weight="800">{stage === 'missed' ? T('فاتك موعدك، ولا يهمك', 'You missed your visit. That\'s okay')
+                  : latest.campaign ? T(latest.campaign.title_ar, latest.campaign.title_en) : T('فحصك المبكر مستحق', 'Your early screening is due')}</Txt>
+              </View>
+            </Row>
+            <Txt size={14} color={C.inkSoft}>{stage === 'missed' ? T('اختاري وقتًا ثانيًا، وما راح نعرض نفس الموعد.', 'Pick another time; we won\'t offer the same one.')
+              : latest.campaign ? T(`مواعيد مجانية إضافية في حيّك لمدة ${latest.campaign.days} أيام (${latest.campaign.window}).`, `Extra free places in your district for ${latest.campaign.days} days (${latest.campaign.window}).`)
+              : T('قولي لنا وش يصعّب عليك الفحص، ونقترح وقتًا يناسبك.', 'Tell us what makes it hard, and we suggest a time that suits you.')}</Txt>
+            <Button title={stage === 'missed' ? T('اختاري وقتًا ثانيًا', 'Pick another time') : T('رتّبي موعدك', 'Arrange your visit')}
+              onPress={() => router.push(latest.campaign_id ? { pathname: '/offers', params: { campaign: latest.campaign_id } } : '/offers')} />
+          </Card>
+        </View>
+      )}
 
       {head(T('خطتك', 'Your plan'), T(`${doneN} من ${steps.length} خطوات`, `${doneN} of ${steps.length} steps`))}
       <View style={{ paddingHorizontal: 20 }}>
@@ -328,6 +358,7 @@ const s = StyleSheet.create({
   top: { paddingHorizontal: 18, paddingBottom: 42, overflow: 'hidden' },
   topMark: { position: 'absolute', width: 340, height: 340, right: -90, top: 40, opacity: 0.06 },
   topBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: '#F2B33D', borderWidth: 1.5, borderColor: '#002336' },
   quick: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 11 },
   handle: { alignSelf: 'center', marginTop: -20, width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: C.teal, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   body: { backgroundColor: C.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -26, paddingTop: 4 },

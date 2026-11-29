@@ -98,6 +98,8 @@ every screen follow. They can also pick it in settings. Arabic and Urdu read rig
 - **«خطة الرعاية»** (`app/care.tsx`): from booking to result.
 - **«شكل رفيدة»** (`app/avatar.tsx`): hair or hijab, ghutra or shemagh, beard, skin, expression, glasses and colours.
 - **«أنا معك»** (`app/assistant.tsx`): everything the assistant can open; tap the assistant's face on the bar.
+- **«رسائل عون»** (`app/inbox.tsx`): what the 2.0 follow-up agent delivered: invitations, Ministry campaigns in the district, reminders, and a new invitation after a missed visit. Each message leads to the next step.
+- **«رتّبي موعدك»** (`app/offers.tsx`): the person picks a reason and what helps; the server's behavioral and resource agents return up to three real times (never the one just missed). Nothing is booked until the person confirms. Preferences are saved only with «احفظي تفضيلاتي», and Settings shows them and erases them.
 
 ## Home, booking and the assistant
 

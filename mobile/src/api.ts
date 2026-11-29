@@ -55,6 +55,22 @@ export type CareTurn = {
   screening?: {ar: string; en: string};
 };
 export type IntelligencePermissions = { allow_history: boolean; allow_learning: boolean; allow_model: boolean };
+// عون 2.0: what the agents decided for this person, in the shape the server returns.
+export type Barrier = 'far' | 'work_hours' | 'transport' | 'fear' | 'no_need' | 'other' | 'none';
+export type CarePrefs = { barrier: Barrier; evening: boolean; ride: boolean; step_free: boolean; remember: boolean };
+export type CareOffer = { offer_id: string; center: string; slot_id: string; start: string; travel_minutes: number; ride: boolean; step_free: boolean };
+export type Visit = { start: string; center: string; kind: string; status: 'confirmed' | 'missed' | 'attended' | 'cancelled'; ride?: string | null };
+export type InboxMessage = {
+  id: string; kind: 'screening_invitation' | 'campaign_invitation' | 'appointment_reminder' | 'rebooking_invitation';
+  delivered_at: string; booking_id: string | null; campaign_id: string | null; visit: Visit | null;
+  campaign?: { kind: string; title_ar: string; title_en: string; days: number; window: string; active: boolean };
+};
+export type Journey = {
+  case_id: string | null; stage: 'no_referral' | 'not_due' | 'due' | 'invited' | 'booked' | 'missed' | 'completed' | 'closed';
+  current?: Visit | null; last?: Visit | null; visits?: { missed: number; attended: number }; invitations?: number;
+  callback_at?: string | null; now?: string;
+};
+export type SavedPrefs = { saved: false } | { saved: true; barrier: Barrier; evening: boolean; ride: boolean; step_free: boolean; since: string };
 export const api = {
   intelligencePermissions: () => req<IntelligencePermissions>('/v2/patient/intelligence-permissions'),
   savePermissions: (body: IntelligencePermissions) => req<IntelligencePermissions>('/v2/patient/intelligence-permissions', { method: 'PUT', body }),
@@ -67,6 +83,12 @@ export const api = {
   registerDevice: (token: string) => req('/v2/patient/call-device', { method: 'PUT', body: { token } }),
   removeDevice: () => req('/v2/patient/call-device', { method: 'DELETE' }),
   callInvitation: (id: string) => req<{case_id: string}>('/v2/patient/call-invitations/' + encodeURIComponent(id)),
+  inbox: () => req<{ messages: InboxMessage[] }>('/v2/patient/inbox'),
+  journey: () => req<Journey>('/v2/patient/journey'),
+  savedPrefs: () => req<SavedPrefs>('/v2/patient/memory'),
+  forgetPrefs: () => req<{ forgotten: boolean }>('/v2/patient/memory', { method: 'DELETE' }),
+  /** The behavioral and resource agents: up to three real offers for these preferences (or the saved ones). */
+  careOffers: (prefs?: CarePrefs) => req<{ options: CareOffer[]; next_action: string }>('/v2/patient/options', prefs ? { body: prefs } : { method: 'POST' }),
   me: () => req<Me>('/patient/me'),
   catalog: () => req<Catalog>('/patient/catalog', { auth: false }),
   plan: () => req<Plan>('/patient/plan'),

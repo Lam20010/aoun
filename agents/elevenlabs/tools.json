@@ -670,7 +670,7 @@
     "tool_config": {
       "type": "client",
       "name": "open_screen",
-      "description": "Open a screen in the Aoun app the person asked for. home = main page; appointments = «مواعيدي», the coming visit and past visits; wellbeing = «عافيتي», walking minutes, the district challenge, calm and game corners and awareness; file = «ملفي», the health file hub (identity from Sehhaty, care plan, record, medicines, results, messages, family, settings); plan = the full visit plan (time, center, doctor, clinic, trip, cost); map = the plan on the map with Google Maps, Uber and Darb; booking = open appointment times to book or move the appointment; notebook = the screening notebook; results = results and doctor notes; record = the full health record from all hospitals and clinics; medicines = medicines and vitamins with reminder times; messages = messages with the doctor; family = family tree and history; preferences = visit preferences; settings = settings; game = the neighbourhood game «حيّ عون»; needle = calm mode «وقت الإبرة؟», a short game to take the mind off a needle or a wait; walk = the district walkway «ممشى الحي» with a walk timer; care = the care plan from booking to result; avatar = change how the assistant looks.",
+      "description": "Open a screen in the Aoun app the person asked for. home = main page; appointments = «مواعيدي», the coming visit and past visits; wellbeing = «عافيتي», walking minutes, the district challenge, calm and game corners and awareness; file = «ملفي», the health file hub (identity from Sehhaty, care plan, record, medicines, results, messages, family, settings); plan = the full visit plan (time, center, doctor, clinic, trip, cost); map = the plan on the map with Google Maps, Uber and Darb; booking = open appointment times to book or move the appointment; notebook = the screening notebook; results = results and doctor notes; record = the full health record from all hospitals and clinics; medicines = medicines and vitamins with reminder times; messages = messages with the doctor; family = family tree and history; preferences = visit preferences; settings = settings; game = the neighbourhood game «حيّ عون»; needle = calm mode «وقت الإبرة؟», a short game to take the mind off a needle or a wait; walk = the district walkway «ممشى الحي» with a walk timer; care = the care plan from booking to result; avatar = change how the assistant looks; inbox = «رسائل عون», invitations, Ministry campaigns in the district, reminders and a new invitation after a missed visit; offers = «رتّبي موعدك», choose what makes the visit hard and what helps, then confirm one of up to three real times.",
       "response_timeout_secs": 10,
       "disable_interruptions": false,
       "interruption_mode": "allow",
@@ -711,7 +711,9 @@
               "needle",
               "walk",
               "care",
-              "avatar"
+              "avatar",
+              "inbox",
+              "offers"
             ],
             "is_system_provided": false,
             "dynamic_variable": "",

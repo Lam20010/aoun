@@ -39,6 +39,50 @@ The Behavioral agent can interpret a resident’s Arabic or English message thro
 
 The rehearsal also follows two synthetic populations across matched observation windows. Clinic receipts move Al-Yarmouk from 45/900 to 90/900 completed screenings while Qurtubah remains at 9/180. The adjusted change is +5 percentage points in this fixture. The report returns an observation status for an immature window, a missing baseline or an overlapping campaign. This observational estimate depends on the available comparison district.
 
+## The Ministry coordination room
+
+The board has a tab called **غرفة التنسيق** (coordination room) at `/ministry/board`. It shows the orchestrator and the five agents working on live data:
+
+- **The agents.** One card per agent, in the order a referral meets them, with its decisions over the last 30 days and when it last acted. The orchestrator card counts cycles since the server started. Decisions about individual referrals are only counted, and counts from 1 to 4 show as «<5».
+- **District gaps.** For each pilot district: enrolled, overdue, contactable, open places, the gap, booked and clinic-verified completions. Districts under 50 enrolled are hidden.
+- **Limits and resources.** Budget, staff shifts, days and maximum travel time for a new comparison, plus the pilot's remaining budget, shifts and mobile-clinic days. «أعد المقارنة بالحدود» asks the resource agent to compare again under those limits and replaces the waiting draft.
+- **Proposals.** Every option the resource agent compared: places, days, cost, shifts, travel time, expected bookings and SAR per booking, best first, each with its own approve button.
+- **Campaigns.** Invitations delivered, then confirmed, attended, missed and cancelled bookings. The miss rate is shown against the 25% line, along with the city agent's next step: keep monitoring, or review and re-plan (the new draft then appears above). Impact shows before and after rates for the district and its comparison district, and the difference in differences, or the reason no estimate is available yet.
+- **Follow-up and log.** What the follow-up agent delivered, is holding or cancelled, by message type. A log lists every campaign-level decision with the agent that made it.
+
+**Demo controls (`AOUN_DEMO_MODE=1` only).** «قدّم ساعة العرض يومًا» moves the demo clock forward a day and runs a cycle. On an active campaign, «محاكاة الحملة» plays the campaign through:
+1. Fictional residents answer the invitations through the same behavioral and resource agents the app uses (70% accept).
+2. The clinic reports synthetic attendance (20% missed, or 40% with the high-miss button).
+3. The clock walks through the reminders and visits, and then past the observation window.
+
+People holding the app are never booked by the simulation. Moving the clock forward cannot be undone until the server restarts.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /v2/ministry/command` | Ministry staff | Everything the coordination tab shows, in one read |
+| `POST /v2/ministry/command/tick` | Ministry staff | Run the coordination cycle now |
+| `POST /v2/ministry/demo/simulate` | Ministry staff, demo mode | `{campaign_id, acceptance?, miss_rate?, close_window?}` |
+| `POST /v2/ministry/demo/clock?hours=24` | Ministry staff, demo mode | Move the demo clock forward and run a cycle |
+| `GET /v2/patient/journey` | Patient | Where the referral stands: `due`, `invited`, `booked`, `missed`, `completed`, with the current and last visit (including the ride) |
+| `GET /v2/patient/memory` | Patient | The preferences the behavioral agent keeps, if allowed |
+
+### The clinic side (doctor portal → «العيادة»)
+
+| Route | Who | What |
+|---|---|---|
+| `GET /doctor/api/clinic/visits` | Doctor session | Visits at the doctor's center from two days back to a week ahead: alias, time, place, ride, status, priority |
+| `POST /doctor/api/clinic/visits/{booking}/outcome` | Doctor session | `{"outcome": "completed" \| "missed"}` from 15 minutes before the visit. Same follow-up path as `/v2/clinic/events`, then a cycle runs so a rebooking invitation reaches the app at once |
+| `GET /doctor/api/clinic/callbacks` | Doctor session | Pending nurse-callback requests in the center's district (alias, masked phone, language) |
+| `POST /doctor/api/clinic/callbacks/{task}` | Doctor session | `{"outcome": "reached"}` closes it; `"no_answer"` tries again in two hours |
+
+Staff see an alias, never a name or ID, and only for their own center. Opening the health record still requires the person's booking with that doctor. Priority uses the existing `PUT /v2/doctor/residents/{rid}/referrals/{case}/priority`.
+
+A demo person created by `POST /patient/demo` is reviewed by the eligibility agent at once, as a fresh referral from Sehhaty would be, so their invitation arrives on the next cycle.
+
+`GET /v2/patient/inbox` now says what each message is about: the campaign (type, days, hours, still active) or the visit (time, center, status).
+
+The synthetic cohort is enrolled 30 days before the demo clock, so a campaign approved on day one has a baseline window for the impact estimate.
+
 ### Configure connected features
 
 Supply `ANTHROPIC_API_KEY` and a tool-capable `AOUN_REASONING_MODEL` in the server environment. The patient can enable message processing, outreach access to health history and future attendance learning separately in Settings. A search yields real offers. Patients explicitly confirm bookings, callbacks and referral closure. In demo mode, an unconfigured model uses a labelled, limited Arabic/English scheduling vocabulary. The no-key rehearsal exercises this path with a free-text message. Provider errors and unconfigured production calls return HTTP 503. The manual booking flow stays available. The service retains fixed scheduling choices for 15 minutes of conversational context. It does not persist the utterance.
@@ -65,8 +109,8 @@ To run the same acceptance cases against PostgreSQL, set `AOUN_TEST_POSTGRES_URL
 
 | Caller | Routes |
 |---|---|
-| Patient bearer token | `POST /v2/patient/options`, `POST /v2/patient/confirm`, `GET /v2/patient/inbox`, `DELETE /v2/patient/memory`. The existing `GET /patient/plan` returns the booked slot and ride. |
-| Ministry staff session | `GET /v2/ministry/districts`, `GET /v2/ministry/campaigns`, `POST /v2/ministry/districts/{district}/proposals`, `POST /v2/ministry/campaigns/{id}/approval`, `GET /v2/ministry/campaigns/{id}`. The existing board can approve the recommended alternative. |
+| Patient bearer token | `POST /v2/patient/options`, `POST /v2/patient/confirm`, `GET /v2/patient/inbox`, `GET /v2/patient/journey`, `GET`/`DELETE /v2/patient/memory`. The existing `GET /patient/plan` returns the booked slot and ride. |
+| Ministry staff session | `GET /v2/ministry/command`, `GET /v2/ministry/districts`, `GET /v2/ministry/campaigns`, `POST /v2/ministry/districts/{district}/proposals`, `POST /v2/ministry/campaigns/{id}/approval`, `GET /v2/ministry/campaigns/{id}`. The existing board can approve the recommended alternative. |
 | Clinic credential | `POST /v2/clinic/events` with `X-Clinic-Key`, an event ID, booking ID, and `missed` or `completed`. Results entered by the assigned doctor also close the matching screening. |
 | Operations credential | `POST /v2/demo/1042` issues a synthetic patient token in demo mode. `POST /v2/operations/cases/{id}/review` and `GET /v2/operations/trace/{id}` expose individual decisions to authorized operators. |
 
@@ -109,7 +153,7 @@ To run the same acceptance cases against PostgreSQL, set `AOUN_TEST_POSTGRES_URL
 - **Messages.** A private thread with the person's doctor.
 - **Encrypted at rest.** Notes, messages, files, record titles and summaries, and medicine instructions use the same
   Fernet key as phone numbers. Patient and doctor tokens are stored only as SHA-256 hashes.
-- **Doctor sign-in.** Each doctor signs in with their doctor ID (D01–D12) and password. Set each password as a PBKDF2 hash in
+- **Doctor sign-in.** Each doctor signs in with their doctor ID (D01–D21) and password. Set each password as a PBKDF2 hash in
   `AOUN_DOCTOR_PASSWORDS` (JSON, e.g. `{"D03": "<hash>"}`; make a hash with
   `python -c 'from app.doctor import hash_password; print(hash_password("..."))'`). Doctors without their own hash use
   `AOUN_DOCTOR_CODE`; in demo mode that defaults to `aoun-demo-2026` and the page shows it. Five wrong tries lock an ID for 15 minutes.
@@ -212,7 +256,7 @@ Insurer names, classes and private prices are invented for the demo.
 - **Phone numbers are encrypted at rest** and decrypted only to place a call. Everywhere else they are masked (`•••••105`).
 - **No transcripts are stored.** The post-call webhook checks the HMAC signature and keeps only "this call ended".
 - **Logs contain method, path and status only.** API docs are switched off.
-- **Ministry sees aggregates only**, with any group under 50 hidden.
+- **Ministry sees aggregates only.** Screening-program districts and barrier groups under 50 are hidden. Call-insight cells and agent-decision counts from 1 to 4 show as «<5».
 
 ## Run locally
 
@@ -223,7 +267,7 @@ pip install -r requirements.txt
 cp .env.example .env   # fill in the values, then:
 set -a; source .env; set +a
 uvicorn app.main:create_app --factory --port 8000
-python -m pytest -q     # 22 security and flow tests
+python -m pytest -q     # 106 tests
 ```
 
 ## Deploy on Render
