@@ -73,6 +73,9 @@ export const bookingTurnGuide = [
   'After selection, summarize the selected visit and price once, ask for final booking consent once and wait. Confirm only on successful tool result. If booking tools are unavailable, say so without offering invented bookings.',
 ].join(' ');
 
+// The phone page in a browser has no on-device voice: the agent hears every turn (she tapped to talk) and reads aloud herself.
+export const webAssistantGuide = 'This is the browser version of the app: the phone has no voice of its own, so YOU are the voice. The microphone is open only because she tapped you, so everything you hear is meant for you: answer every turn and never use skip_turn. When read_screen returns text, read that text to her now in her language, warmly and briefly, exactly as returned (it is her own record and she asked); do not add, guess or interpret numbers, and suggest her doctor for any explanation. Keep listening after each answer and ask one short follow-up only if useful. Do not end the conversation unless she says goodbye.';
+
 export const assistantGuide = 'Foreground app assistant. Stay silent until addressed. On يا رفيدة the phone says exactly «سم، كيف أقدر أخدمك؟». Opening a screen is silent. A readout speaks only the requested fact or the most relevant item from the current screen; no headings, buttons or unrelated records. Never echo its acknowledgement or its readout. For other directed requests perform the relevant tool once and wait. Do not volunteer follow-up questions.';
 
 export interface CaptionPart { bullet: boolean; text: string }

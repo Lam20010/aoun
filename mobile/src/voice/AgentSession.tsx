@@ -8,7 +8,7 @@ import { Alert, AppState, Platform, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { phoneBooking, type InputIssue } from './phoneBooking';
 import { assistantInput } from './assistantInput';
-import { assistantGuide, bookingTurnGuide, normalized } from './turns';
+import { assistantGuide, bookingTurnGuide, normalized, webAssistantGuide } from './turns';
 import { NativeVoiceCall, nativeCallAudio } from './NativeVoiceCall';
 import * as Location from 'expo-location';
 import { requestRecordingPermissionsAsync } from 'expo-audio';
@@ -266,7 +266,7 @@ function Inner({ children }: { children: ReactNode }) {
       name, (params: Record<string, unknown>) => current() && (!assistant || assistant.allowReply())
         ? fn(params) : Promise.resolve('No app action requested.'),
     ]));
-    const guidance = def.mode === 'assistant' ? assistantGuide : bookingTurnGuide;
+    const guidance = def.mode === 'assistant' ? (Platform.OS === 'web' ? webAssistantGuide : assistantGuide) : bookingTurnGuide;
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (my !== runId.current) return;

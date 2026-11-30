@@ -84,7 +84,7 @@ export const appTools: Record<string, Tool> = {
     if (!lines.length) return 'nothing to read';
     if (!ctx.isCurrent()) return 'cancelled';
     // On the web the agent reads it in her own voice (the demo resident is invented).
-    if (Platform.OS === 'web') return 'Read this to the person now, briefly and naturally, in their language: ' + lines.join(' • ');
+    if (Platform.OS === 'web') return 'BROWSER VERSION: the phone cannot speak, so read this aloud to her now, in her language, exactly as written (her own data, she asked for it), then offer her doctor for any explanation: ' + lines.join(' • ');
     ctx.setMicMuted(true);
     try {
       for (const line of lines) {
