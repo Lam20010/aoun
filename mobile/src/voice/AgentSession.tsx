@@ -252,7 +252,9 @@ function Inner({ children }: { children: ReactNode }) {
       else try { convRef.current.setVolume({ volume: on ? 1 : 0 }); } catch {}
     };
     let onlineAssistant = false;
-    const assistant = def.mode === 'assistant' ? assistantInput({
+    // In a phone browser there is no on-device speech in her voice, so the agent hears and answers every turn
+    // itself (one Saudi voice). The phone-only wake gate and local readouts run in the native app.
+    const assistant = def.mode === 'assistant' && Platform.OS !== 'web' ? assistantInput({
       lang, male: voice === 'm', explicit: !wakeOnly, context: ctx, show: setLastReply, volume,
       speaking: setReading, listening: setAwaitingCommand,
       idle: () => { if (onlineAssistant && current() && useApp.getState().onlineWake !== 'allowed') stop(); },
@@ -263,7 +265,7 @@ function Inner({ children }: { children: ReactNode }) {
       name, (params: Record<string, unknown>) => current() && (!assistant || assistant.allowReply())
         ? fn(params) : Promise.resolve('No app action requested.'),
     ]));
-    const guidance = assistant ? assistantGuide : bookingTurnGuide;
+    const guidance = def.mode === 'assistant' ? assistantGuide : bookingTurnGuide;
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (my !== runId.current) return;
@@ -276,7 +278,8 @@ function Inner({ children }: { children: ReactNode }) {
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           const deadline = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => { abort.abort(); reject(new Error('booking offline')); }, 18000);
+            // A sleeping web server can take most of a minute to wake on its first request.
+            timer = setTimeout(() => { abort.abort(); reject(new Error('booking offline')); }, Platform.OS === 'web' ? 60000 : 18000);
           });
           const session = await Promise.race([api.start(voice, lang, invitation, abort.signal), deadline]);
           if (my !== runId.current) return;
@@ -467,7 +470,7 @@ function Inner({ children }: { children: ReactNode }) {
         else recover(await audio.speechPermission().catch(() => '') === 'denied' ? 'permission' : 'unavailable');
         return;
       }
-      if ((assistant && Platform.OS === 'ios' && nativeCallAudio) || (key === 'booking-call' && (Platform.OS === 'ios' || voiceOnly))) {
+      if ((assistant && Platform.OS === 'ios' && nativeCallAudio) || (key === 'booking-call' && (Platform.OS === 'ios' || (voiceOnly && Platform.OS !== 'web')))) {
         if (voiceOnly && audio && !assistant) { startPhoneBooking(); return; }
         openWebCall(!voiceOnly);
         if (voiceOnly) setStatus('error');

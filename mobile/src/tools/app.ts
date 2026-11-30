@@ -5,6 +5,7 @@ import { Asset } from 'expo-asset';
 import { saudiPrompts } from '../voice/saudiPrompts';
 import { normalized } from '../voice/turns';
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
 import { useApp } from '../store';
 import { langInfo, type Lang } from '../i18n';
 import { api } from '../api';
@@ -29,6 +30,8 @@ export async function stopPhoneSpeech() {
 }
 
 export async function speakOnPhone(text: string, language: string): Promise<void> {
+  // A browser's built-in voice is not hers (often a man's): on the web only the agent speaks.
+  if (Platform.OS === 'web') return;
   const generation = ++speechGeneration;
   await audioRoute?.prepareSpeechOutput?.();
   if (generation !== speechGeneration) return;
@@ -80,6 +83,8 @@ export const appTools: Record<string, Tool> = {
     finally { clearTimeout(timeout); }
     if (!lines.length) return 'nothing to read';
     if (!ctx.isCurrent()) return 'cancelled';
+    // On the web the agent reads it in her own voice (the demo resident is invented).
+    if (Platform.OS === 'web') return 'Read this to the person now, briefly and naturally, in their language: ' + lines.join(' • ');
     ctx.setMicMuted(true);
     try {
       for (const line of lines) {

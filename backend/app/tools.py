@@ -77,6 +77,12 @@ class RecordBarrierIn(Strict):
 
 class SolutionsIn(Strict):
     reason: Reason
+    # another neighbourhood the person asked for, in their words ("الملقا", "Olaya", "حي العليا")
+    district: str | None = Field(default=None, max_length=60)
+
+
+class AppointmentIn(Strict):
+    district: str | None = Field(default=None, max_length=60)
 
 
 class ConfirmIn(Strict):
@@ -86,8 +92,9 @@ class ConfirmIn(Strict):
 
 
 class TransportMode(str, Enum):
-    car = "car"
-    metro = "metro"
+    car = "car"        # free car from Aoun / the Ministry, when the slot offers transport support
+    metro = "metro"    # Riyadh Metro and buses: route in Google Maps, ticket in the Darb app
+    uber = "uber"      # the person's own Uber, opened with the clinic already set as the destination
 
 
 class Party(str, Enum):
@@ -187,12 +194,35 @@ def _target_slot(c, call_id, case_id):
                             WHERE h.call_id = ? AND h.status = 'held'""", (call_id,)).fetchone())
 
 
+DARB_IOS = "https://apps.apple.com/sa/app/id1549817739"
+DARB_ANDROID = "https://play.google.com/store/apps/details?id=com.rcrc.riyadhjourneyplanner"
+
+
+def ride_links(slot) -> dict:
+    """Real links: Google Maps directions, Uber with the clinic as drop-off, and the Darb app."""
+    if slot is None or not slot["lat"]:
+        return {}
+    from urllib.parse import quote
+    lat, lon, name = slot["lat"], slot["lon"], slot["center"]
+    return {
+        "maps_drive": f"https://www.google.com/maps/dir/?api=1&destination={lat},{lon}&travelmode=driving",
+        "maps_transit": f"https://www.google.com/maps/dir/?api=1&destination={lat},{lon}&travelmode=transit",
+        "uber": ("https://m.uber.com/ul/?action=setPickup&pickup=my_location"
+                 f"&dropoff[latitude]={lat}&dropoff[longitude]={lon}&dropoff[nickname]={quote(str(name or 'Aoun clinic'))}"),
+        "darb_ios": DARB_IOS, "darb_android": DARB_ANDROID,
+    }
+
+
 def _ride_view(plan, slot) -> dict | None:
     if not plan or not plan["ride_mode"]:
         return None
+    links = ride_links(slot)
     if plan["ride_mode"] == "metro":
-        return {"mode": "metro", "note": "Riyadh Metro from the nearest station, ticket ready in Darb"}
-    out = {"mode": "car", "party": plan["ride_party"]}
+        return {"mode": "metro", "note": "Riyadh Metro and buses: route opens in Google Maps, the ticket (from 4 SAR for 2 hours) in the Darb app",
+                "links": links}
+    if plan["ride_mode"] == "uber":
+        return {"mode": "uber", "note": "Uber opens with the clinic already set as the destination; the fare is theirs", "links": links}
+    out = {"mode": "car", "party": plan["ride_party"], "links": links}
     if slot is not None:
         out["pickup_at"] = time_ar(datetime.fromisoformat(slot["start_local"]) - timedelta(minutes=plan["pickup_minutes"] or 30))
     return out
@@ -272,6 +302,47 @@ def _slot_view(r, person=None) -> dict:
             **_cost(r, person)}
 
 
+def _norm_district(text: str) -> str:
+    t = (text or "").strip().lower().replace("-", " ")
+    for w in ("حي ", "district", "neighbourhood", "neighborhood"):
+        t = t.replace(w, " ")
+    t = " ".join(t.split())
+    for p in ("al ", "ال", "el "):
+        if t.startswith(p):
+            t = t[len(p):]
+    return t.replace(" ", "").replace("ة", "ه").replace("أ", "ا").replace("إ", "ا")
+
+
+def match_district(text: str | None) -> str | None:
+    """The district a person named, in Arabic or English, or None."""
+    if not text:
+        return None
+    want = _norm_district(text)
+    for key, (ar, en, _, _) in catalog.DISTRICTS.items():
+        if want and want in (_norm_district(ar), _norm_district(en), _norm_district(key)):
+            return key
+    return None
+
+
+def nearest_district(lat: float, lon: float) -> str:
+    return min(catalog.DISTRICTS, key=lambda k: km(lat, lon, catalog.DISTRICTS[k][2], catalog.DISTRICTS[k][3]))
+
+
+def _call_district(request: Request, call_id: str, case) -> str:
+    """Where to look for appointments in this call: a neighbourhood they asked for or where their phone is, else home."""
+    return getattr(request.app.state, "call_district", {}).get(call_id) or case["district"]
+
+
+def _set_call_district(request: Request, call_id: str, district: str) -> None:
+    if not hasattr(request.app.state, "call_district"):
+        request.app.state.call_district = {}
+    request.app.state.call_district[call_id] = district
+
+
+def _districts_ar() -> str:
+    return "، ".join(v[0] for v in catalog.DISTRICTS.values())
+
+
 def place_hold(c, call_id: str, case_id: str, district: str, screening: str, now: datetime) -> bool:
     """Hold the earliest open center slot for this case when the call starts (used by /admin/calls)."""
     for r in c.execute("""SELECT * FROM slots WHERE district = ? AND screening IN (?, 'general') AND kind = 'center'
@@ -324,9 +395,35 @@ ONE_PER_TAG = {Reason.far: "place_kind", Reason.work_hours: "time_band"}
 # ---------- tools ----------
 
 @router.post("/get_appointment")
-def get_appointment(body: Empty, request: Request):
+def get_appointment(body: AppointmentIn, request: Request):
     s = _session(request, body.conversation_id)
     db = request.app.state.db
+    if body.district:
+        asked = match_district(body.district)
+        if asked is None:
+            return {"held": False, "district_found": False, "available_districts": _districts_ar(),
+                    "message": "That neighbourhood is not covered yet. Name the covered ones briefly and ask which suits them."}
+        _set_call_district(request, s["id"], asked)
+    want = _call_district(request, s["id"], _case(db, s["case_id"]))
+    with db.tx() as c:  # move the held appointment to the neighbourhood they want (asked, or where the phone is)
+        h0 = c.execute("""SELECT h.id, h.slot_id, sl.district FROM holds h JOIN slots sl ON sl.id = h.slot_id
+                          WHERE h.call_id = ? AND h.status = 'held'""", (s["id"],)).fetchone()
+        if h0 is None or h0["district"] != want:
+            case0 = _case(db, s["case_id"])
+            if h0 is None:
+                if not c.execute("SELECT 1 FROM holds WHERE call_id = ?", (s["id"],)).fetchone():
+                    place_hold(c, s["id"], s["case_id"], want, case0["screening"], _demo_now(request))
+            else:
+                now0 = _demo_now(request)
+                for r in c.execute("""SELECT * FROM slots WHERE district = ? AND screening IN (?, 'general') AND kind = 'center'
+                                      AND remaining > 0 ORDER BY screening = 'general', start_local""",
+                                   (want, case0["screening"])).fetchall():
+                    if datetime.fromisoformat(r["start_local"]) <= now0:
+                        continue
+                    if c.execute("UPDATE slots SET remaining = remaining - 1 WHERE id = ? AND remaining > 0", (r["id"],)).rowcount == 1:
+                        c.execute("UPDATE slots SET remaining = remaining + 1 WHERE id = ?", (h0["slot_id"],))
+                        c.execute("UPDATE holds SET slot_id = ? WHERE id = ?", (r["id"], h0["id"]))
+                        break
     with db.tx() as c:  # the person picked up and is talking (counted once per call)
         if not c.execute("SELECT 1 FROM events WHERE case_id = ? AND type = 'call_answered' AND detail = ?",
                          (s["case_id"], s["id"])).fetchone():
@@ -339,12 +436,13 @@ def get_appointment(body: Empty, request: Request):
     h = db.one("""SELECT h.status, sl.* FROM holds h JOIN slots sl ON sl.id = h.slot_id
                   WHERE h.call_id = ?""", s["id"])
     if h is None or h["status"] != "held":
-        return {"held": False, "allow_coordinate_turn": allow_turn, "district": DISTRICT_AR.get(_case(db, s["case_id"])["district"], ""),
+        return {"held": False, "allow_coordinate_turn": allow_turn, "district": DISTRICT_AR.get(want, ""),
                 "message": "No appointment is held. Use their stated time preference or ask once if unknown, then get_solutions with reason work_hours."}
-    district = _case(db, s["case_id"])["district"]
+    district = h["district"]
     person = _person(db, s["case_id"])
     ins = catalog.insurance(person)
     return {"held": True, "allow_coordinate_turn": allow_turn, **_slot_view(h, person), "district": DISTRICT_AR.get(district, ""),
+            "other_districts": "If they want another neighbourhood, call get_appointment (or get_solutions) with district set to its name. Covered: " + _districts_ar(),
             "booked_through": "Sehhaty (the appointment will appear in their Sehhaty app too)",
             "insurance_on_file": bool(ins), "insurance_copay_percent": ins["copay_pct"] if ins else None,
             "message": "Say you arranged a simple check-up, then the day, time and center, that it is free through "
@@ -543,12 +641,28 @@ def get_solutions(body: SolutionsIn, request: Request):
     if not case["contact_permission"]:
         raise HTTPException(status_code=403, detail="call_not_active")
     plan, rule = SOLUTIONS[body.reason]
+    elsewhere = False
+    if body.district:
+        asked = match_district(body.district)
+        if asked is None:
+            return {"plan": plan, "options": [], "extras": [], "district_found": False, "available_districts": _districts_ar(),
+                    "message": "That neighbourhood is not covered yet. Name the covered ones briefly and ask which suits them."}
+        _set_call_district(request, s["id"], asked)
+    want = _call_district(request, s["id"], case)
+    if want != case["district"]:
+        elsewhere = True
+        case = dict(case)
+        case["district"] = want
+        if rule is None:
+            rule = lambda r, d: r["kind"] != "home_visit"  # noqa: E731  any visit they can go to there
     fresh = db.one("SELECT distance_km FROM call_sessions WHERE id = ?", s["id"])
     distance = fresh["distance_km"]
     now = _demo_now(request)
 
     held = db.one("""SELECT sl.* FROM holds h JOIN slots sl ON sl.id = h.slot_id
                      WHERE h.call_id = ? AND h.status = 'held'""", s["id"])
+    if held is not None and held["district"] != want:
+        held = None
     person = _person(db, s["case_id"])
     picked = []
     if rule is not None:
@@ -588,7 +702,7 @@ def get_solutions(body: SolutionsIn, request: Request):
 
     options = []
     with db.tx() as c:
-        if body.reason in (Reason.work_hours, Reason.far, Reason.transport) and c.execute(
+        if not elsewhere and body.reason in (Reason.work_hours, Reason.far, Reason.transport) and c.execute(
                 "SELECT 1 FROM screening_program WHERE case_id=?", (s["case_id"],)).fetchone():
             from .coordination.individual import ranked_slots
             from .coordination.common import trace
@@ -615,10 +729,15 @@ def get_solutions(body: SolutionsIn, request: Request):
     extras = []
     if body.reason == Reason.transport and held is not None:
         start = datetime.fromisoformat(held["start_local"])
-        extras.append("Skip details already supplied. Ask only the next missing detail in each turn. Choices: car or metro. For a car, party (alone, with "
-                      "someone, a wheelchair); pickup choices: "
+        free_car = bool(held["transport"])
+        extras.append("Skip details already supplied. Ask only the next missing detail in each turn. First ask how they prefer to get there: "
+                      + ("a free car from Aoun (available for this visit), " if free_car else "")
+                      + "the Riyadh Metro (route in Google Maps, ticket from 4 riyals in the Darb app), or their own Uber "
+                      "(it opens with the clinic set as the destination). Mention the free car first when available. "
+                      "For a car, party (alone, with someone, a wheelchair); pickup choices: "
                       f"{time_ar(start - timedelta(minutes=30))} (pickup on_time) or "
-                      f"{time_ar(start - timedelta(minutes=60))} (pickup early). Then call request_transport.")
+                      f"{time_ar(start - timedelta(minutes=60))} (pickup early). Then call request_transport with mode car, metro or uber. "
+                      "Say the links (Google Maps, Uber, Darb) will be in their Aoun app and text message.")
     if body.reason == Reason.fear:
         extras.append("A female doctor is now in their preferences. Reassure them; no need to ask anything else.")
     if body.reason == Reason.no_need:
@@ -632,7 +751,9 @@ def get_solutions(body: SolutionsIn, request: Request):
     if body.reason == Reason.cost_concern:
         extras.append("Reassure them: Ministry health centers, mobile clinics, home care and video consultations booked "
                       "through Sehhaty are free.")
-    district = _case(db, s["case_id"])["district"]
+    if elsewhere:
+        extras.append(f"These options are in {DISTRICT_AR.get(want, want)}, the neighbourhood they asked for (or where their phone is).")
+    district = want
     support = [iv["title_en"] for iv in link.active(db, district) if iv["kind"] in ("mobile_clinic", "evening_hours", "transport")]
     if support:
         extras.append("The Ministry has just approved for this district: " + ", ".join(support) +

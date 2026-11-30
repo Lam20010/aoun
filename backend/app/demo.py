@@ -217,6 +217,9 @@ def demo_location(body: LocationIn, request: Request):
         if nearest is not None:
             with db.tx() as c:
                 c.execute("UPDATE call_sessions SET distance_km = ? WHERE id = ?", (round(nearest, 1), call_id))
+        # Look for appointments in the neighbourhood the phone is actually in (only the district is kept).
+        from .tools import nearest_district, _set_call_district
+        _set_call_district(request, call_id, nearest_district(body.lat, body.lon))
     entry["location"] = "allowed" if body.allow else "refused"
     del body  # coordinates are not stored or logged anywhere
     return {"ok": True}

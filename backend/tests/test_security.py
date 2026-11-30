@@ -389,3 +389,31 @@ def test_call_leaves_only_district_counts_for_the_ministry(client):
     assert any(k == "resolved" and d.startswith("transport:") for k, d in kinds)
     assert sum(r["n"] for r in rows if r["kind"] == "answered") == 1
     assert all(set(r.keys()) == {"kind", "detail", "n"} for r in rows)
+
+
+def test_another_neighbourhood_moves_the_appointment_there(client):
+    tok = start(client)
+    home = tool(client, "get_appointment", tok).json()
+    a = tool(client, "get_appointment", tok, district="حي الملقا").json()
+    assert a["held"] and a["district"] == "الملقا" and a["district"] != home["district"]
+    sol = tool(client, "get_solutions", tok, reason="work_hours", district="Al Malqa").json()
+    assert sol["options"] and any("الملقا" in e for e in sol["extras"])
+    missing = tool(client, "get_solutions", tok, reason="far", district="Narnia").json()
+    assert missing["district_found"] is False and "الملقا" in missing["available_districts"]
+
+
+def test_ride_choices_come_with_real_links(client):
+    tok = start(client)
+    tool(client, "get_appointment", tok)
+    sol = tool(client, "get_solutions", tok, reason="transport").json()
+    assert any("Uber" in e and "Metro" in e for e in sol["extras"])
+    uber = tool(client, "request_transport", tok, mode="uber").json()["ride"]
+    assert uber["mode"] == "uber" and uber["links"]["uber"].startswith("https://m.uber.com/ul/?action=setPickup")
+    metro = tool(client, "request_transport", tok, mode="metro").json()["ride"]
+    assert "travelmode=transit" in metro["links"]["maps_transit"] and "id1549817739" in metro["links"]["darb_ios"]
+
+
+def test_nearest_district_follows_real_coordinates():
+    from app.tools import nearest_district, match_district
+    assert nearest_district(24.811, 46.616) == "Al-Malqa"
+    assert match_district("العليا") == "Al-Olaya" and match_district("olaya") == "Al-Olaya"
