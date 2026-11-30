@@ -4,7 +4,8 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
 import { Avatar } from './Avatar';
 import { Row, Txt } from './kit';
@@ -152,3 +153,19 @@ const s = themed(() => StyleSheet.create({
   bubble: { maxWidth: '88%', backgroundColor: C.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10,
     shadowColor: '#173F42', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
 }));
+
+// Screens that show the bar themselves (the tabs), or where it would get in the way (calls, chats, the game).
+const OWN_BAR = ['/home', '/appointments', '/wellbeing', '/file', '/notebook', '/meds'];
+const NO_BAR = ['/', '/welcome', '/incoming', '/call', '/assistant', '/consult', '/messages', '/game'];
+
+/** رُفيدة's bar floating at the bottom of every other screen, so she is visibly there all the time. */
+export function FloatingRufaida() {
+  const path = usePathname();
+  const insets = useSafeAreaInsets();
+  if (OWN_BAR.includes(path) || NO_BAR.includes(path)) return null;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 10 }}>
+      <RufaidaBar />
+    </View>
+  );
+}

@@ -108,6 +108,20 @@ def app_page(request: Request):
     })
 
 
+@router.get("/phone", response_class=HTMLResponse)
+def phone_page(request: Request):
+    """The iOS app (Expo web build) as a live phone page: starts with Rufaida's call, talks to the real agents."""
+    _require_demo(request)
+    path = STATIC / "aoun-phone.html"
+    if not path.exists():
+        raise HTTPException(404)
+    return HTMLResponse(path.read_text(encoding="utf-8"), headers={
+        "Content-Security-Policy": PAGE_CSP,
+        "Permissions-Policy": "microphone=(self), geolocation=(self)",
+        "Cache-Control": "no-cache",
+    })
+
+
 @router.get("/app/assets/{name}")
 def app_asset(name: str, request: Request):
     _require_demo(request)

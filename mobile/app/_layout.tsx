@@ -11,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AgentSessionProvider } from '../src/voice/AgentSession';
 import { HandsFree } from '../src/voice/HandsFree';
+import { FloatingRufaida } from '../src/ui/RufaidaBar';
 import { api, refresh } from '../src/api';
 import { applyScheme, C, scheme } from '../src/theme';
 import { useApp } from '../src/store';
@@ -77,6 +78,7 @@ export default function RootLayout() {
           <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="game" options={{ animation: 'fade' }} />
         </Stack>
+        <FloatingRufaida />
         </View>
       </AgentSessionProvider>
     </SafeAreaProvider>

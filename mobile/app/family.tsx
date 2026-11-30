@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Screen } from '../src/ui/Screen';
 import { Icon, ICON } from '../src/ui/Icon';
 import { Button, Card, Circle, Pill, Row, Txt } from '../src/ui/kit';
@@ -83,17 +83,6 @@ function FamilyForm() {
             <Pill text={t('every', { n: r.every_months })} tone="gray" />
           </Row>
         ))}
-      </Card>
-
-      <Card style={{ gap: 10, backgroundColor: '#372315' }}>
-        <Row gap={8}><Icon d={ICON.alert} color="#F79D79" /><Txt size={16} weight="800" style={{ flex: 1 }}>{t('warningSigns')}</Txt></Row>
-        {(cat?.symptoms ?? []).map((s) => (
-          <View key={s.key} style={{ gap: 4 }}>
-            <Txt size={14}>{name(s)}</Txt>
-            <Pill text={t(s.urgency === 'soon' ? 'soonLbl' : s.urgency === 'urgent' ? 'urgent' : 'emergency')} tone={s.urgency === 'soon' ? 'amber' : 'red'} />
-          </View>
-        ))}
-        <Button title={t('emergency')} tone="ghost" onPress={() => Linking.openURL('tel:997')} icon={<Icon d={ICON.phone} size={16} />} />
       </Card>
 
       {companion && <Card><Row gap={10}><Icon d={ICON.people} color={C.teal} /><Txt size={14} style={{ flex: 1 }}>{t('companion')}: {t('companionNote')}</Txt></Row></Card>}

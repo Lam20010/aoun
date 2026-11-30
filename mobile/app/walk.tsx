@@ -65,7 +65,7 @@ export default function Walk() {
   return (
     <Screen title={T('أماكن قريبة', 'Nearby')}>
       <Row gap={8}><Icon d={ICON.map} size={18} color={C.teal} /><Txt size={15} weight="700">{T('في حيّك', 'In your district')}</Txt></Row>
-      <RouteMap points={route?.points ?? []} height={250} title={name} color={C.lime} />
+      <RouteMap points={route?.points ?? []} height={250} title={name} color="#4285F4" />
       <Segments<'all' | 'walk' | 'health'> value={filter} onChange={setFilter}
         items={[{ key: 'all', label: T('الكل', 'All') }, { key: 'health', label: T('صحة', 'Health') }, { key: 'walk', label: T('ممشى', 'Walk') }]} />
       {filter !== 'walk' && plan?.slot && (
