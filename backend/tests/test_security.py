@@ -417,3 +417,10 @@ def test_nearest_district_follows_real_coordinates():
     from app.tools import nearest_district, match_district
     assert nearest_district(24.811, 46.616) == "Al-Malqa"
     assert match_district("العليا") == "Al-Olaya" and match_district("olaya") == "Al-Olaya"
+
+
+def test_phone_location_sets_the_neighbourhood(client):
+    client.app.state.settings = client.app.state.settings.__class__(**{**client.app.state.settings.__dict__, "demo_mode": True})
+    tok = client.post("/patient/demo", json={"gender": "f", "lang": "ar"}).json()["token"]
+    r = client.post("/patient/here", json={"lat": 24.811, "lon": 46.616}, headers={"authorization": "Bearer " + tok}).json()
+    assert r["district"] == "Al-Malqa" and r["district_ar"] == "الملقا"

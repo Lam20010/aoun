@@ -128,6 +128,7 @@ export const api = {
   book: (slot_id: string, signal?: AbortSignal) => req<Plan>('/patient/book', { body: { slot_id }, signal }),
   cancel: () => req<Plan>('/patient/cancel', { body: {} }),
   language: (language: string) => req('/patient/language', { method: 'PATCH', body: { language } }),
+  here: (lat: number, lon: number) => req<{ district: string; district_ar: string }>('/patient/here', { body: { lat, lon } }),
   family: (codes: string[]) => req('/patient/family-history', { method: 'PUT', body: { codes } }),
   records: () => req<Records>('/patient/records'),
   fileLink: async (id: string) => API_BASE + (await req<{ path: string }>(`/patient/files/${id}/link`)).path,

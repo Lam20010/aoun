@@ -19,6 +19,7 @@ import { detectLang } from './detectLang';
 import { tx, langInfo, t } from '../i18n';
 import { useApp, type Voice } from '../store';
 import { toolsFor } from '../tools';
+import { neighbourhoodWithin } from '../here';
 import type { RetryCall, VoiceControls } from './BookingVoiceRetry';
 
 export type SessionStatus = 'idle' | 'connecting' | 'connected' | 'error';
@@ -273,6 +274,9 @@ function Inner({ children }: { children: ReactNode }) {
       let k: string | undefined;
       let agentId = persona.agentId;
       let voiceOnly = false;
+      // The appointment is held in the neighbourhood the phone is in, so learn it before the call opens.
+      if (def.serverSession) await neighbourhoodWithin(8000);
+      if (my !== runId.current) return;
       if (def.serverSession) {
         const abort = new AbortController();
         let timer: ReturnType<typeof setTimeout> | undefined;

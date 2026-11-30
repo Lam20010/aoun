@@ -48,6 +48,11 @@ class LangIn(Strict):
     language: str = Field(pattern=LANG_RE)
 
 
+class HereIn(Strict):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
 class FamilyIn(Strict):
     codes: list[str] = Field(default_factory=list, max_length=len(catalog.FAMILY_HISTORY))
 
@@ -327,6 +332,18 @@ def set_language(body: LangIn, request: Request, p=Depends(current_patient)):
     with request.app.state.db.tx() as c:
         c.execute("UPDATE residents SET language = ? WHERE id = ?", (body.language, p["id"]))
     return {"language": body.language}
+
+
+@router.post("/here")
+def set_here(body: HereIn, request: Request, p=Depends(current_patient)):
+    """The phone's location picks the person's neighbourhood (nearest covered district).
+    Only the district is kept; the coordinates are neither stored nor logged."""
+    from .tools import nearest_district
+    district = nearest_district(body.lat, body.lon)
+    with request.app.state.db.tx() as c:
+        c.execute("UPDATE residents SET district = ? WHERE id = ?", (district, p["id"]))
+    del body
+    return {"district": district, "district_ar": catalog.DISTRICTS[district][0]}
 
 
 @router.put("/family-history")

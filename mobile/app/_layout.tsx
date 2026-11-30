@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { syncNeighbourhood } from '../src/here';
 import { I18nManager, Platform, useColorScheme, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
@@ -36,7 +37,7 @@ export default function RootLayout() {
   if (scheme !== want) applyScheme(want);
   const mode = want;
   useEffect(() => { SystemUI.setBackgroundColorAsync(C.bg).catch(() => {}); }, [mode]);
-  useEffect(() => { refresh().catch(() => {}); }, []);
+  useEffect(() => { refresh().catch(() => {}); void syncNeighbourhood(); }, []);
   useEffect(() => {
     if (Platform.OS === 'web') return; // notifications exist on phones only
     const handled = new Set<string>();
