@@ -62,10 +62,16 @@ export async function linesFor(topic: Topic, lang: Lang, detail?: string, subjec
       const name = normalized([item.title_ar, item.title_en, item.test_key, item.screening].join(' '));
       return tokens.every(word => name.includes(word));
     }) : list;
-    const latest = matched.sort((a, b) => Date.parse(b.taken_at) - Date.parse(a.taken_at))[0];
-    if (!latest) return [W(lang, 'ما فيه بيانات مسجّلة لهذا الطلب.', 'There is no entry for this request.')];
-    return [[pk(latest as never, 'title', lang), latest.value ? [latest.value, latest.unit].filter(Boolean).join(' ') : pk(latest as never, 'summary', lang),
-      latest.flag ? flagText(latest.flag, lang) : '', day(latest.taken_at, lang)].filter(Boolean).join('، ')];
+    const sorted = matched.sort((a, b) => Date.parse(b.taken_at) - Date.parse(a.taken_at));
+    if (!sorted.length) return [W(lang, 'ما فيه بيانات مسجّلة لهذا الطلب.', 'There is no entry for this request.')];
+    // One test asked for: its latest result. Otherwise: the latest result of each test, up to six.
+    const seen = new Set<string>();
+    const pick = tokens.length ? sorted.slice(0, 1) : sorted.filter(x => {
+      const k = x.test_key || x.title_en || x.title_ar;
+      if (seen.has(k)) return false; seen.add(k); return true;
+    }).slice(0, 6);
+    return pick.map(latest => [pk(latest as never, 'title', lang), latest.value ? [latest.value, latest.unit].filter(Boolean).join(' ') : pk(latest as never, 'summary', lang),
+      latest.flag ? flagText(latest.flag, lang) : '', day(latest.taken_at, lang)].filter(Boolean).join('، '));
   }
   if (topic === 'messages') {
     const m = await api.messages();
@@ -80,8 +86,12 @@ export async function linesFor(topic: Topic, lang: Lang, detail?: string, subjec
     if (detail === 'schedule' && act.length) {
       return act.map(x => [pk(x as never, 'name', lang), x.times.join(W(lang, ' و ', ' and ')) || W(lang, 'الوقت غير مسجّل', 'No time listed')].join('، '));
     }
-    return act.length ? [act.map(x => pk(x as never, 'name', lang)).filter(Boolean).join('، ')]
-      : [W(lang, 'ما عندك أدوية مسجّلة.', 'You have no medicines on record.')];
+    const past = r.meds.filter((x) => !x.active);
+    const names = (xs: typeof act) => xs.map(x => pk(x as never, 'name', lang)).filter(Boolean).join('، ');
+    const out: string[] = [];
+    out.push(act.length ? W(lang, 'أدويتك الحالية', 'Current medicines') + ': ' + names(act) : W(lang, 'ما عندك أدوية حالية.', 'You have no current medicines.'));
+    if (past.length) out.push(W(lang, 'أدوية سابقة', 'Past medicines') + ': ' + names(past));
+    return out;
   }
   if (topic === 'vitals') {
     const v = await api.vitals();
