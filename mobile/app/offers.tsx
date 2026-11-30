@@ -94,7 +94,7 @@ export default function Offers() {
   const stage = journey?.stage;
   const missed = stage === 'missed' && journey?.last;
   const closed = stage === 'completed' || stage === 'closed' || stage === 'no_referral' || stage === 'not_due';
-  useReadable([t('oTitle'), ...(offers ?? []).map((o) => when(o.start, locale) + '، ' + o.center)]);
+  useReadable([...(offers ?? []).slice(0, 2).map((o) => when(o.start, locale) + '، ' + o.center)]);
   return (
     <Screen title={t('oTitle')}>
       {missed && <Card style={[st.banner, { borderColor: '#5A3A14' }]}>

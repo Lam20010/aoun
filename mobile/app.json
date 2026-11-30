@@ -17,6 +17,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "sa.aoun.demo",
       "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "عون يتعرّف على «يا رفيدة» وأوامرك أثناء استخدام التطبيق. إذا تعذّر التعرّف على الجهاز، قد تعالج Apple الصوت عبر الإنترنت.",
         "NSMicrophoneUsageDescription": "عون يستخدم المايكروفون عشان تكلّم المساعد بصوتك. ما يُحفظ صوتك.",
         "NSLocationWhenInUseUsageDescription": "عون يستخدم موقعك مرة وحدة عشان يرتّب لك أقرب مكان. ما تُحفظ إحداثياتك.",
         "UIBackgroundModes": [

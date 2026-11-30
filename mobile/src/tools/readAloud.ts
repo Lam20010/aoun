@@ -1,10 +1,12 @@
+import { pickupTime } from '../data/plan';
+import { normalized } from '../voice/turns';
 // What the assistant can read to the person, straight from their own data. The phone builds the lines
 // and speaks them with its own voice: the agent asks for a topic and never receives the contents.
 import { api } from '../api';
 import { langInfo, t as tr, tx, type Key, type Lang } from '../i18n';
 import { useApp } from '../store';
 
-export const READ_TOPICS = ['screen', 'plan', 'results', 'diagnoses', 'messages', 'medicines', 'vitals', 'vaccines', 'record', 'everything'] as const;
+export const READ_TOPICS = ['screen', 'home', 'appointments', 'file', 'plan', 'results', 'diagnoses', 'messages', 'medicines', 'vitals', 'vaccines', 'record', 'everything'] as const;
 export type Topic = typeof READ_TOPICS[number];
 
 const W = (lang: Lang, ar: string, en: string) => tx(lang, ar, en, useApp.getState().voice === 'm');
@@ -12,13 +14,35 @@ const pk = (o: Record<string, unknown> | null | undefined, k: string, lang: Lang
 const flagText = (flag: string | null, lang: Lang) => tr(lang, (flag ?? 'normal') as Key);
 const day = (iso: string, lang: Lang) => new Date(iso).toLocaleDateString(langInfo(lang).locale, { day: 'numeric', month: 'long', timeZone: 'Asia/Riyadh' });
 
-export async function linesFor(topic: Topic, lang: Lang): Promise<string[]> {
+export async function linesFor(topic: Topic, lang: Lang, detail?: string, subject?: string): Promise<string[]> {
   const st = useApp.getState();
   if (topic === 'screen') return st.screenText;
-  if (topic === 'everything') {
-    const parts = await Promise.all((['plan', 'diagnoses', 'medicines', 'messages'] as Topic[]).map((t) => linesFor(t, lang).catch(() => [])));
-    return parts.flat();
+  if (topic === 'home') return linesFor('appointments', lang);
+  if (topic === 'file') {
+    const me = st.me ?? await api.me();
+    const profile = me.sehhaty;
+    const name = lang === 'ar' ? profile?.name_ar || profile?.first_name_ar : profile?.name_en || profile?.first_name_en;
+    return [W(lang, 'هذا ملفك في عون.', 'This is your Aoun profile.'), name].filter((v): v is string => !!v);
   }
+  if (topic === 'appointments') {
+    const plan = st.plan ?? await api.plan();
+    const slot = plan?.slot;
+    if (!slot || new Date(slot.iso).getTime() <= Date.now()) return [W(lang, 'ما عندك موعد قادم.', 'You have no upcoming visit.')];
+    if (detail === 'pickup') {
+      if (!plan.confirmed || !plan.ride || slot.kind === 'home_visit') return [W(lang, 'ما عندك توصيل مؤكّد لهالموعد.', 'There is no confirmed pickup for this visit.')];
+      if (plan.ride.mode === 'metro') return [tr(lang, 'rideMetro')];
+      return [tr(lang, 'rideCar', { t: pickupTime(slot.iso, plan.ride.pickup_minutes ?? 30, lang) })];
+    }
+    const status = W(lang, plan.confirmed ? 'موعدك المؤكد' : 'موعد مقترح بانتظار تأكيدك',
+      plan.confirmed ? 'Your confirmed visit' : 'Proposed visit, awaiting confirmation');
+    const date = new Date(slot.iso).toLocaleString(langInfo(lang).locale, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
+    const center = pk(slot as never, 'center', lang);
+    const fact = detail === 'time' ? date : detail === 'place' ? center :
+      detail === 'doctor' ? pk(slot.doctor as never, 'name', lang) :
+      detail === 'cost' ? pk(slot.cost as never, 'say', lang) : [date, center].filter(Boolean).join('، ');
+    return fact ? [status + '، ' + fact] : [W(lang, 'هالتفصيل ما هو مسجّل في الموعد.', 'That detail is not listed for this visit.')];
+  }
+  if (topic === 'everything') return [W(lang, 'وش الجزء اللي ودّك أقرأه لك؟', 'Which part would you like me to read?')];
   if (topic === 'plan') {
     const p = st.plan;
     if (!p?.slot) return [W(lang, 'ما عندك موعد للحين.', 'You have no appointment yet.')];
@@ -32,26 +56,31 @@ export async function linesFor(topic: Topic, lang: Lang): Promise<string[]> {
   }
   if (topic === 'results' || topic === 'diagnoses' || topic === 'record') {
     const r = await api.records();
-    const list = topic === 'record' ? r.records : r.records.filter((x) => x.source === 'aoun' || x.kind === 'diagnosis' || x.flag);
-    const out = list.slice(0, 12).map((x) => [pk(x as never, 'title', lang), x.value ? x.value + ' ' + (x.unit ?? '') : '', x.flag ? flagText(x.flag, lang) : '',
-      pk(x as never, 'summary', lang), day(x.taken_at, lang)].filter(Boolean).join('، '));
-    const notes = r.notes.map((n) => W(lang, 'ملاحظة ', 'Note from ') + pk(n.doctor as never, 'name', lang) + ': ' + n.body);
-    const refs = r.referrals.map((x) => W(lang, 'إحالة: ', 'Referral: ') + x.kind + '، ' + x.doctor);
-    const all = [...out, ...notes, ...refs];
-    return all.length ? all : [W(lang, 'ما فيه نتائج أو تشخيصات مسجّلة للحين.', 'No results or diagnoses on record yet.')];
+    const list = r.records.filter(x => topic === 'record' || (topic === 'diagnoses' ? x.kind === 'diagnosis' : ['lab', 'imaging', 'result'].includes(x.kind) || (x.kind !== 'diagnosis' && !!x.flag)));
+    const tokens = normalized(subject ?? '').split(' ').map(w => w.replace(/^ال/, '')).filter(Boolean);
+    const matched = tokens.length ? list.filter(item => {
+      const name = normalized([item.title_ar, item.title_en, item.test_key, item.screening].join(' '));
+      return tokens.every(word => name.includes(word));
+    }) : list;
+    const latest = matched.sort((a, b) => Date.parse(b.taken_at) - Date.parse(a.taken_at))[0];
+    if (!latest) return [W(lang, 'ما فيه بيانات مسجّلة لهذا الطلب.', 'There is no entry for this request.')];
+    return [[pk(latest as never, 'title', lang), latest.value ? [latest.value, latest.unit].filter(Boolean).join(' ') : pk(latest as never, 'summary', lang),
+      latest.flag ? flagText(latest.flag, lang) : '', day(latest.taken_at, lang)].filter(Boolean).join('، ')];
   }
   if (topic === 'messages') {
     const m = await api.messages();
     const name = (id: string) => pk(m.doctors.find((d) => d.id === id) as never, 'name', lang);
-    const doc = m.messages.filter((x) => x.sender === 'doctor').slice(-6);
+    const doc = m.messages.filter((x) => x.sender === 'doctor').slice(-1);
     return doc.length ? doc.map((x) => name(x.doctor_id) + ' ' + W(lang, 'يقول', 'says') + ': ' + (x.translated ?? x.body))
       : [W(lang, 'ما فيه رسائل من الطبيب.', 'No messages from your doctor.')];
   }
   if (topic === 'medicines') {
     const r = await api.meds();
     const act = r.meds.filter((x) => x.active);
-    return act.length ? act.map((x) => [pk(x as never, 'name', lang), x.dose, x.times.join(W(lang, ' و ', ' and ')), x.with_food ? W(lang, 'مع الأكل', 'with food') : '',
-      pk(x as never, 'instructions', lang)].filter(Boolean).join('، '))
+    if (detail === 'schedule' && act.length) {
+      return act.map(x => [pk(x as never, 'name', lang), x.times.join(W(lang, ' و ', ' and ')) || W(lang, 'الوقت غير مسجّل', 'No time listed')].join('، '));
+    }
+    return act.length ? [act.map(x => pk(x as never, 'name', lang)).filter(Boolean).join('، ')]
       : [W(lang, 'ما عندك أدوية مسجّلة.', 'You have no medicines on record.')];
   }
   if (topic === 'vitals') {

@@ -55,7 +55,7 @@
         "id": "TrU3igk19A4aIUi2GAA2",
         "ur": "o85TqPN3F4P7dWae2paA"
       },
-      "first_message_ar": "السلام عليكم، معك عون من وزارة الصحة. عساك بخير وصحة؟",
+      "first_message_ar": "السلام عليكم، معك رفيدة من عون. أتّصل عليك بخصوص الفحص المبكر. يناسبك نتكلّم الحين؟",
       "tools": [
         "get_appointment",
         "confirm_booking",
@@ -86,7 +86,7 @@
         "id": "RPiKODq6UzT7HwJC1aX8",
         "ur": "3T5Zbv3ekfwIvj6wyRNC"
       },
-      "first_message_ar": "السلام عليكم، معك عون من وزارة الصحة. عساك بخير وصحة؟",
+      "first_message_ar": "السلام عليكم، معك رفيد من عون. أتّصل عليك بخصوص الفحص المبكر. يناسبك نتكلّم الحين؟",
       "tools": [
         "get_appointment",
         "confirm_booking",
@@ -117,7 +117,7 @@
         "id": "TrU3igk19A4aIUi2GAA2",
         "ur": "o85TqPN3F4P7dWae2paA"
       },
-      "first_message_ar": "هلا والله! أنا رُفيدة، اطلبي اللي تبينه بصوتك.",
+      "first_message_ar": "",
       "tools": [
         "open_screen",
         "read_screen",
@@ -147,7 +147,7 @@
         "id": "RPiKODq6UzT7HwJC1aX8",
         "ur": "3T5Zbv3ekfwIvj6wyRNC"
       },
-      "first_message_ar": "هلا والله! أنا رفيد، اطلب اللي تبيه بصوتك.",
+      "first_message_ar": "",
       "tools": [
         "open_screen",
         "read_screen",

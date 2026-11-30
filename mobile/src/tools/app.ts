@@ -1,5 +1,9 @@
 // Client tools that run on the phone. The agent never receives results or personal data from them.
+import { requireOptionalNativeModule } from 'expo';
 import * as Speech from 'expo-speech';
+import { Asset } from 'expo-asset';
+import { saudiPrompts } from '../voice/saudiPrompts';
+import { normalized } from '../voice/turns';
 import { router } from 'expo-router';
 import { useApp } from '../store';
 import { langInfo, type Lang } from '../i18n';
@@ -15,8 +19,41 @@ const SCREENS: Record<string, string> = {
 };
 const LANG_CODES: Lang[] = ['ar', 'en', 'ur', 'hi', 'bn', 'fil', 'id'];
 
-const speak = (text: string, language: string) =>
-  new Promise<void>((done) => Speech.speak(text, { language, onDone: done, onStopped: done, onError: () => done() }));
+const audioRoute = requireOptionalNativeModule<{ prepareSpeechOutput?: () => Promise<void>; playPrompt?: (uri: string) => Promise<boolean>; stopPrompt?: () => Promise<void> }>('AounCallAudio');
+
+let speechGeneration = 0;
+
+export async function stopPhoneSpeech() {
+  speechGeneration++;
+  await Promise.all([audioRoute?.stopPrompt?.(), Speech.stop()]);
+}
+
+export async function speakOnPhone(text: string, language: string): Promise<void> {
+  const generation = ++speechGeneration;
+  await audioRoute?.prepareSpeechOutput?.();
+  if (generation !== speechGeneration) return;
+  const clip = language.startsWith('ar') && useApp.getState().voice !== 'm' && saudiPrompts[normalized(text)];
+  if (clip && audioRoute?.playPrompt) {
+    try {
+      const asset = await Asset.fromModule(clip).downloadAsync();
+      if (generation !== speechGeneration) return;
+      if (asset.localUri && await audioRoute.playPrompt(asset.localUri)) return;
+    } catch { /* Device speech can still read the caption if a local asset fails. */ }
+    if (generation !== speechGeneration) return;
+  }
+  return new Promise((resolve, reject) => {
+    // An interrupted audio route can lose the completion callback on iOS.
+    // Release the listening turn even if the speech engine stops responding.
+    const timer = setTimeout(() => {
+      void Speech.stop().catch(() => {});
+      reject(new Error('Speech playback timed out'));
+    }, Math.max(10000, text.length * 180 + 4000));
+    const done = () => { clearTimeout(timer); resolve(); };
+    const fail = (error: Error) => { clearTimeout(timer); reject(error); };
+    try { Speech.speak(text, { language, useApplicationAudioSession: !!audioRoute?.prepareSpeechOutput, onDone: done, onStopped: () => fail(new Error('Speech interrupted')), onError: fail }); }
+    catch (error) { clearTimeout(timer); reject(error); }
+  });
+}
 
 export const appTools: Record<string, Tool> = {
   open_screen: ({ screen }) => {
@@ -26,23 +63,33 @@ export const appTools: Record<string, Tool> = {
     return 'opened ' + screen;
   },
 
-  // Reads what is on the screen with the phone's own voice, so nothing on it is sent to the agent.
-  // Reads to the person with the phone's own voice: the open screen, or a topic from their own data
-  // (plan, results, diagnoses, doctor messages, medicines, the whole record, or everything).
-  // The agent only names the topic; nothing that is read is sent to it.
-  read_screen: async ({ what }, ctx) => {
+  // Build the requested readout locally. The service receives only a completion status.
+  read_screen: async ({ what, detail, subject }, ctx) => {
     const topic = (READ_TOPICS as readonly string[]).includes(String(what)) ? (what as Topic) : 'screen';
-    const go: Partial<Record<Topic, string>> = { plan: '/plan', results: '/notebook?seg=results', diagnoses: '/record', record: '/record', messages: '/messages', medicines: '/meds', vitals: '/vitals', vaccines: '/vaccines' };
+    const go: Partial<Record<Topic, string>> = { home: '/home', appointments: '/appointments', file: '/file', plan: '/plan', results: '/notebook?seg=results', diagnoses: '/record', record: '/record', messages: '/messages', medicines: '/meds', vitals: '/vitals', vaccines: '/vaccines' };
+    if (topic === 'screen' && ctx.currentScreen && ctx.currentScreen() !== useApp.getState().readableScreen) return 'nothing to read';
     if (go[topic]) router.navigate(go[topic] as never);
     const lang = useApp.getState().lang;
     let lines: string[] = [];
-    try { lines = await linesFor(topic, lang); } catch { return 'could not load it; the phone may be offline'; }
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      lines = await Promise.race([linesFor(topic, lang, typeof detail === 'string' ? detail : undefined, typeof subject === 'string' ? subject : undefined), new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('read timeout')), 8000);
+      })]);
+    } catch { return 'could not load it; the phone may be offline'; }
+    finally { clearTimeout(timeout); }
     if (!lines.length) return 'nothing to read';
+    if (!ctx.isCurrent()) return 'cancelled';
     ctx.setMicMuted(true);
-    const voice = langInfo(lang).speech;
-    for (const line of lines) await speak(line, voice);
-    ctx.setMicMuted(false);
-    return 'done: the phone read ' + topic + ' aloud (' + lines.length + ' lines)';
+    try {
+      for (const line of lines) {
+        if (!ctx.isCurrent()) return 'cancelled';
+        await speakOnPhone(line, langInfo(lang).speech);
+      }
+      console.info('[voice] screen readout completed');
+      return 'done: the phone read the requested information';
+    } finally { if (ctx.isCurrent()) ctx.setMicMuted(false); }
+
   },
 
   set_text_size: ({ size }) => {
@@ -67,6 +114,7 @@ export const appTools: Record<string, Tool> = {
   // Hands over to the booking call (to change or make an appointment).
   start_call: (_p, ctx) => {
     setTimeout(() => {
+      if (!ctx.isCurrent()) return;
       ctx.endSession();
       router.navigate('/incoming');
     }, 1200);

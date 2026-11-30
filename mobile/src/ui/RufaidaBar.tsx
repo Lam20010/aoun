@@ -1,8 +1,8 @@
 // «قولي يا رفيدة وأنا أسمعك»: رُفيدة (or رفيد) above the tabs on every main screen, in the prototype's teal-to-blue
 // pill. It shows her real state: listening (sound bars moving, ring pulsing), speaking, connecting, or off. Tapping
-// it turns hands-free listening on (asking for the microphone once) or off; tapping her face opens the full assistant.
+// it starts a listening turn; tapping her face opens the full assistant.
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
@@ -11,12 +11,12 @@ import { Row, Txt } from './kit';
 import { appAssistant } from '../agents/appAssistant';
 import { useT } from '../i18n';
 import { useApp } from '../store';
-import { GRAD, themed } from '../theme';
+import { C, GRAD, themed } from '../theme';
 import { useAgentSession } from '../voice/AgentSession';
 
 /** Her state, shared by the bar, the home card and the tab. */
 export function useRufaida() {
-  const { t } = useT();
+  const { t, T } = useT();
   const voice = useApp((s) => s.voice);
   const handsFree = useApp((s) => s.handsFree);
   const set = useApp((s) => s.set);
@@ -31,17 +31,21 @@ export function useRufaida() {
     getRecordingPermissionsAsync().then((p) => { if (alive) setMic(!!p?.granted); }).catch(() => {});
     return () => { alive = false; };
   }, [handsFree, session.status]);
-  const turnOn = async () => {
-    const perm = await requestRecordingPermissionsAsync().catch(() => null);
-    if (!perm?.granted) return false;
+  const permissionLabel = !mine ? null : session.inputIssue === 'permission'
+    ? T('فعّلي التعرّف على الكلام من الإعدادات', 'Enable Speech Recognition in Settings')
+    : session.inputIssue === 'unavailable' ? T('تشغيل الاستماع من جديد', 'Restart listening') : null;
+  const listenNow = async () => {
+    if (session.inputIssue === 'permission') { await Linking.openSettings(); return; }
+    if (mine && live) { session.send(voice === 'm' ? 'يا رفيد' : 'يا رفيدة'); return; }
+    if (mine && session.status === 'connecting') return;
+    const permission = await requestRecordingPermissionsAsync().catch(() => null);
+    if (!permission?.granted) {
+      if (permission && !permission.canAskAgain) await Linking.openSettings();
+      return;
+    }
     setMic(true);
     set({ handsFree: true });
-    if (!session.active) void session.start(appAssistant.key);
-    return true;
-  };
-  const toggle = async () => {
-    if (mine || (handsFree && mic)) { set({ handsFree: false }); if (mine) session.stop(); return; }
-    await turnOn();
+    void session.start(appAssistant.key);
   };
   /** Say something to her: sent now if she is connected, or as soon as she connects. */
   const ask = (text: string) => {
@@ -52,7 +56,7 @@ export function useRufaida() {
   const mode: 'speaking' | 'listening' | 'connecting' | 'error' | 'off' =
     live ? (session.speaking ? 'speaking' : 'listening') : mine && session.status === 'connecting' ? 'connecting'
       : mine && session.status === 'error' ? 'error' : handsFree && mic ? 'connecting' : 'off';
-  return { name, mode, mine, live, handsFree, toggle, ask, lastReply: mine ? session.lastReply : null, speaking: live && session.speaking };
+  return { name, mode, mine, live, permissionLabel, awaitingCommand: session.awaitingCommand, handsFree, listenNow, ask, lastReply: mine ? session.lastReply : null, speaking: live && session.speaking };
 }
 
 /** Sound bars that keep moving: gently when she is waiting, strongly when listening or speaking. */
@@ -111,8 +115,8 @@ export function RufaidaBar() {
     return () => clearTimeout(id);
   }, [r.lastReply]);
 
-  const label = r.mode === 'listening' ? t('rbListen', { n: r.name }) : r.mode === 'speaking' ? t('rbReply')
-    : r.mode === 'connecting' ? t('connecting') : r.mode === 'error' ? t('couldNotCall') : t('rbTap', { n: r.name });
+  const label = r.permissionLabel ?? (r.mode === 'listening' ? (r.awaitingCommand ? t('yourTurn') : t('rbListen', { n: r.name })) : r.mode === 'speaking' ? t('rbReply')
+    : r.mode === 'connecting' ? t('connecting') : r.mode === 'error' ? t('couldNotCall') : t('rbTap', { n: r.name }));
 
   return (
     <View style={{ marginHorizontal: 12, gap: 8 }}>
@@ -123,11 +127,11 @@ export function RufaidaBar() {
       )}
       <LinearGradient colors={GRAD.brand} start={{ x: rtl ? 1 : 0, y: 0 }} end={{ x: rtl ? 0 : 1, y: 0 }} style={s.bar}>
         <Row gap={10}>
-          <Pressable onPress={() => void r.toggle()} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={label}
+          <Pressable onPress={() => void r.listenNow()} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={label}
             accessibilityHint={r.mine ? t('hfTitle', { n: r.name }) : undefined}>
             <Row gap={10}>
               <Waves mode={r.mode} />
-              <Txt size={15} weight="600" color="#FFFFFF" lines={1} style={{ flex: 1 }}>{label}</Txt>
+              <Txt size={15} weight="500" color="#FFFFFF" lines={1} style={{ flex: 1 }}>{label}</Txt>
             </Row>
           </Pressable>
           <Pressable onPress={() => router.push('/assistant')} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('assistantMenu')}>
@@ -145,6 +149,6 @@ const s = themed(() => StyleSheet.create({
   waves: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   wave: { width: 3, borderRadius: 2 },
   status: { position: 'absolute', bottom: 0, right: 0, width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: '#FFFFFF' },
-  bubble: { maxWidth: '88%', backgroundColor: '#FFFFFF', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10,
+  bubble: { maxWidth: '88%', backgroundColor: C.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10,
     shadowColor: '#173F42', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
 }));

@@ -10,17 +10,21 @@ let token: string | null = null;
 
 export class ApiError extends Error { constructor(public status: number, public detail: string) { super(detail); } }
 
-async function req<T>(path: string, init?: { method?: string; body?: unknown; auth?: boolean }, retried = false): Promise<T> {
+type RequestOptions = { method?: string; body?: object; auth?: boolean | 'demo-body'; signal?: AbortSignal };
+
+async function req<T>(path: string, init?: RequestOptions, retried = false): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
-  // A screen can ask before the app has loaded the person's token; wait for it instead of failing.
-  if (init?.auth !== false && !token) await ensurePatient();
-  if (init?.auth !== false && token) headers.authorization = 'Bearer ' + token;
-  const r = await fetch(API_BASE + path, { method: init?.method ?? (init?.body !== undefined ? 'POST' : 'GET'), headers,
-    body: init?.body === undefined ? undefined : JSON.stringify(init.body) });
-  // The demo server starts fresh on each deploy, so a saved token can stop working: get a new person once.
-  if (r.status === 401 && init?.auth !== false && !retried) {
-    token = null;
-    await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+  const patient = init?.auth === false ? null : await ensurePatient();
+  let body = init?.body;
+  if (patient) {
+    // The demo call endpoint expects the same patient credential in its JSON body.
+    if (init?.auth === 'demo-body') body = { ...body, p: patient };
+    else headers.authorization = 'Bearer ' + patient;
+  }
+  const r = await fetch(API_BASE + path, { method: init?.method ?? (body !== undefined ? 'POST' : 'GET'), headers,
+    signal: init?.signal, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (r.status === 401 && patient && !retried && !init?.signal?.aborted) {
+    await ensurePatient(patient);
     return req<T>(path, init, true);
   }
   if (!r.ok) {
@@ -30,19 +34,25 @@ async function req<T>(path: string, init?: { method?: string; body?: unknown; au
   return r.json() as Promise<T>;
 }
 
-/** Make sure this phone has a person to work for (an invented demo person on the demo server). */
+/** Load the phone's demo session, or renew the exact credential the server rejected. */
 let pending: Promise<string> | null = null;
-export function ensurePatient(): Promise<string> {
-  if (token) return Promise.resolve(token);
-  // One lookup at a time, so screens that ask together never create two people.
-  pending ??= (async () => {
-    token = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
-    if (token) return token;
+export function ensurePatient(rejected?: string): Promise<string> {
+  if (pending) return pending;
+  if (token && token !== rejected) return Promise.resolve(token);
+  pending = (async () => {
+    if (!rejected) {
+      token = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+      if (token) return token;
+    }
     const { voice, lang } = useApp.getState();
     const j = await req<{ token: string }>('/patient/demo', { body: { gender: voice, lang }, auth: false });
     token = j.token;
-    await SecureStore.setItemAsync(TOKEN_KEY, token).catch(() => {});
-    return token;
+    await SecureStore.setItemAsync(TOKEN_KEY, j.token).catch(() => {});
+    if (rejected) {
+      synced = false;
+      useApp.getState().set({ me: null, plan: null });
+    }
+    return j.token;
   })().finally(() => { pending = null; });
   return pending;
 }
@@ -88,7 +98,7 @@ export const api = {
   callDevice: () => req<{available: boolean; registered: boolean}>('/v2/patient/call-device'),
   interpretTurn: (id: string, utterance: string, remember: boolean) => req<CareTurn>(
     '/v2/patient/referrals/' + encodeURIComponent(id) + '/turn', { body: { utterance, allow_model_processing: true, remember_preferences: remember } }),
-  confirmOffer: (offer_id: string) => req('/v2/patient/confirm', { body: { offer_id, accepted: true } }),
+  confirmOffer: (offer_id: string, signal?: AbortSignal) => req<{ status: string }>('/v2/patient/confirm', { signal, body: { offer_id, accepted: true } }),
   referralDecision: (id: string, action: 'callback' | 'decline') => req(
     '/v2/patient/referrals/' + encodeURIComponent(id) + '/' + action, { body: { confirmed: true } }),
   registerDevice: (token: string) => req('/v2/patient/call-device', { method: 'PUT', body: { token } }),
@@ -99,7 +109,7 @@ export const api = {
   savedPrefs: () => req<SavedPrefs>('/v2/patient/memory'),
   forgetPrefs: () => req<{ forgotten: boolean }>('/v2/patient/memory', { method: 'DELETE' }),
   /** The behavioral and resource agents: up to three real offers for these preferences (or the saved ones). */
-  careOffers: (prefs?: CarePrefs) => req<{ options: CareOffer[]; next_action: string }>('/v2/patient/options', prefs ? { body: prefs } : { method: 'POST' }),
+  careOffers: (prefs?: CarePrefs, signal?: AbortSignal) => req<{ options: CareOffer[]; next_action: string }>('/v2/patient/options', prefs ? { body: prefs, signal } : { method: 'POST', signal }),
   vitals: () => req<{ latest: Partial<Record<Vital['kind'], Vital>>; history: Vital[] }>('/patient/vitals'),
   addVital: (body: { kind: Vital['kind']; v1: number; v2?: number; context?: 'fasting' | 'random' }) => req<Vital>('/patient/vitals', { body }),
   vaccines: () => req<{ record: VaccineDose[]; due: VaccineDue[]; booked: VaccineBooking[] }>('/patient/vaccines'),
@@ -111,11 +121,11 @@ export const api = {
   leaves: () => req<{ leaves: Leave[] }>('/patient/leaves'),
   me: () => req<Me>('/patient/me'),
   catalog: () => req<Catalog>('/patient/catalog', { auth: false }),
-  plan: () => req<Plan>('/patient/plan'),
-  slots: (opts: { days?: number; female?: boolean; district?: string; private?: boolean }) =>
-    req<{ district: string; slots: Slot[] }>(`/patient/slots?days=${opts.days ?? 14}&female=${opts.female ? 'true' : 'false'}&private=${opts.private === false ? 'false' : 'true'}${opts.district ? '&district=' + encodeURIComponent(opts.district) : ''}`),
+  plan: (signal?: AbortSignal) => req<Plan>('/patient/plan', { signal }),
+  slots: (opts: { days?: number; female?: boolean; district?: string; private?: boolean }, signal?: AbortSignal) =>
+    req<{ district: string; slots: Slot[] }>(`/patient/slots?days=${opts.days ?? 14}&female=${opts.female ? 'true' : 'false'}&private=${opts.private === false ? 'false' : 'true'}${opts.district ? '&district=' + encodeURIComponent(opts.district) : ''}`, { signal }),
   sehhatyProfile: (profile: string) => req('/patient/sehhaty-profile', { method: 'PATCH', body: { profile } }),
-  book: (slot_id: string) => req<Plan>('/patient/book', { body: { slot_id } }),
+  book: (slot_id: string, signal?: AbortSignal) => req<Plan>('/patient/book', { body: { slot_id }, signal }),
   cancel: () => req<Plan>('/patient/cancel', { body: {} }),
   language: (language: string) => req('/patient/language', { method: 'PATCH', body: { language } }),
   family: (codes: string[]) => req('/patient/family-history', { method: 'PUT', body: { codes } }),
@@ -136,9 +146,9 @@ export const api = {
   accessLog: () => req<{ entries: { doctor_ar: string; doctor_en: string; action: string; at: string }[] }>('/patient/access-log'),
 
   // An outreach invitation is answered with the resident's bearer token. The standalone rehearsal uses a demo key.
-  start: (voice: string, lang: string, invitation?: string) => invitation
-    ? req<{ k: string; agent_id: string }>('/v2/patient/call-invitations/' + encodeURIComponent(invitation) + '/answer', { body: { voice, lang } })
-    : req<{ k: string; agent_id: string }>('/demo/start', { body: token ? { voice, lang, p: token } : { voice, lang }, auth: false }),
+  start: (voice: string, lang: string, invitation?: string, signal?: AbortSignal) => invitation
+    ? req<{ k: string; agent_id: string }>('/v2/patient/call-invitations/' + encodeURIComponent(invitation) + '/answer', { body: { voice, lang }, signal })
+    : req<{ k: string; agent_id: string }>('/demo/start', { body: { voice, lang }, auth: 'demo-body', signal }),
   bind: (k: string, conversationId: string) => k.startsWith('ringcall_')
     ? req('/v2/patient/calls/' + k + '/bind', { body: { conversation_id: conversationId } })
     : req('/demo/bind', { body: { k, conversation_id: conversationId }, auth: false }),

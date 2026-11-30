@@ -1,4 +1,6 @@
 export interface ToolContext {
+  currentScreen?: () => string;
+  isCurrent: () => boolean;
   /** mute or unmute the microphone of the running agent */
   setMicMuted: (muted: boolean) => void;
   /** end the running agent session */

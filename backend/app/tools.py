@@ -340,7 +340,7 @@ def get_appointment(body: Empty, request: Request):
                   WHERE h.call_id = ?""", s["id"])
     if h is None or h["status"] != "held":
         return {"held": False, "allow_coordinate_turn": allow_turn, "district": DISTRICT_AR.get(_case(db, s["case_id"])["district"], ""),
-                "message": "No appointment is held. Ask what time suits them and use get_solutions with reason work_hours."}
+                "message": "No appointment is held. Use their stated time preference or ask once if unknown, then get_solutions with reason work_hours."}
     district = _case(db, s["case_id"])["district"]
     person = _person(db, s["case_id"])
     ins = catalog.insurance(person)
@@ -615,14 +615,14 @@ def get_solutions(body: SolutionsIn, request: Request):
     extras = []
     if body.reason == Reason.transport and held is not None:
         start = datetime.fromisoformat(held["start_local"])
-        extras.append("Ask: a car to the door, or the metro? For a car ask how many are going (alone, with "
-                      "someone, a wheelchair), then the pickup time: "
+        extras.append("Skip details already supplied. Ask only the next missing detail in each turn. Choices: car or metro. For a car, party (alone, with "
+                      "someone, a wheelchair); pickup choices: "
                       f"{time_ar(start - timedelta(minutes=30))} (pickup on_time) or "
                       f"{time_ar(start - timedelta(minutes=60))} (pickup early). Then call request_transport.")
     if body.reason == Reason.fear:
         extras.append("A female doctor is now in their preferences. Reassure them; no need to ask anything else.")
     if body.reason == Reason.no_need:
-        extras.append("Then ask if they are convinced. If still unsure, ask what is making it hard and record that reason.")
+        extras.append("Give a brief explanation, then wait. Explore a concern only if the person raises it.")
     if body.reason in (Reason.fear, Reason.no_need, Reason.embarrassment):
         extras.append("You may also offer a free video consultation with a doctor through Sehhaty before the test "
                       "(set_preferences with virtual_consult).")
@@ -644,8 +644,9 @@ def get_solutions(body: SolutionsIn, request: Request):
         "location_shared": distance is not None,
         "nearest_center_km": round(distance, 1) if distance is not None else None,
         "extras": extras,
-        "message": ("Offer these choices in your words. Do not book yet: next call set_preferences, then read "
-                    "the whole plan back and only after a clear yes call confirm_booking with the chosen choice value.")
+        "message": ("Use the preferences already given. Present at most two matching options, one per bullet, and ask one choice question. "
+                    "Save any requested support. Read back the selected visit and cost once. After clear consent for this exact visit, "
+                    "call confirm_booking once with the chosen choice value.")
                    if options else "No matching times. Offer a nurse callback or a call back later.",
     }
 

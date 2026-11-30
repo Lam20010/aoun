@@ -10,6 +10,7 @@ import { C } from '../src/theme';
 import { useT } from '../src/i18n';
 import { useApp } from '../src/store';
 import { appAssistant } from '../src/agents/appAssistant';
+import { navigationIntent, normalized } from '../src/voice/turns';
 import { useAgentSession } from '../src/voice/AgentSession';
 
 export default function Assistant() {
@@ -26,7 +27,8 @@ export default function Assistant() {
   const talk = () => { router.back(); void session.start(appAssistant.key); };
   const send = () => {
     const v = draft.trim(); if (!v) return; setDraft('');
-    router.back();
+    // A local navigation command will navigate itself. Dismissing at the same time can undo the navigation.
+    if (!navigationIntent(normalized(v))) router.back();
     if (!session.active) void session.start(appAssistant.key);
     session.send(v);  // queued until she connects
   };

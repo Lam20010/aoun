@@ -24,9 +24,9 @@ export default function Vaccines() {
   const day = (iso: string) => when(iso, locale, { day: 'numeric', month: 'short', year: 'numeric' });
   const bookedCodes = new Set((data?.booked ?? []).map((b) => b.code));
 
-  useReadable([t('xTitle'), ...(data?.booked ?? []).map((b) => t('xBooked') + ': ' + pick(b as never, 'name') + '، ' + when(b.start_local, locale)),
+  useReadable([...(data?.booked ?? []).map((b) => t('xBooked') + ': ' + pick(b as never, 'name') + '، ' + when(b.start_local, locale)),
     ...(data?.due ?? []).map((d) => t('xDue') + ': ' + pick(d as never, 'name')),
-    ...(data?.record ?? []).slice(0, 6).map((r) => pick(r as never, 'name') + '، ' + t('xDose', { n: r.dose }) + '، ' + day(r.given_at))]);
+    ...(data?.record ?? []).slice(0, 6).map((r) => pick(r as never, 'name') + '، ' + t('xDose', { n: r.dose }) + '، ' + day(r.given_at))].slice(0, 1));
   return (
     <Screen title={t('xTitle')}>
       {!!note && <Txt color={C.redInk}>{note}</Txt>}

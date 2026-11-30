@@ -28,7 +28,7 @@ export default function RecordScreen() {
   const keep = (r: Rec) => f === 'all' || (f === 'aoun' ? r.source === 'aoun' : r.facility.kind === f || (f === 'clinic' && r.facility.kind === 'phc' && r.source !== 'aoun'));
   const list = (rec?.records ?? []).filter(keep);
 
-  useReadable([t('recordTitle'), ...list.slice(0, 8).map((r) => pick(r as never, 'title') + '، ' + (r.value ?? '') + ' ' + (r.unit ?? '') + '، ' + pick(r.facility as never, 'name'))]);
+  useReadable([...list.slice(0, 1).map((r) => pick(r as never, 'title') + '، ' + (r.value ?? '') + ' ' + (r.unit ?? '') + '، ' + pick(r.facility as never, 'name'))]);
 
   const open = async (id: string) => { try { await Linking.openURL(await api.fileLink(id)); } catch {} };
 

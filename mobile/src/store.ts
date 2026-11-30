@@ -18,11 +18,13 @@ interface AppState {
   theme: 'system' | 'light' | 'dark';
   /** the in-app assistant listens while the app is open (needs the microphone) */
   handsFree: boolean;
+  onlineWake: 'ask' | 'allowed' | 'off';
   remindersOn: boolean;
   me: Me | null;
   plan: Plan | null;
   /** what the current screen would read aloud (set by each screen when it is focused) */
   screenText: string[];
+  readableScreen: string;
   lines: Line[];
   /** the assistant's look, per voice (also kept on the server) */
   avatar: { f?: Partial<AvF>; m?: Partial<AvM> };
@@ -40,10 +42,11 @@ export const useApp = create<AppState>()(persist((set) => ({
   fontScale: 0,
   theme: 'system',
   handsFree: true,  // she listens once the microphone is allowed; Settings or the bar turns it off
+  onlineWake: 'ask',
   remindersOn: false,
   me: null,
   plan: null,
-  screenText: [],
+  screenText: [], readableScreen: '',
   lines: [],
   avatar: {},
   game: null,
@@ -54,5 +57,5 @@ export const useApp = create<AppState>()(persist((set) => ({
   // Kept on the phone only: settings and the last plan seen. Never what was said in a call.
   name: 'aoun-app',
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ lang: s.lang, voice: s.voice, fontScale: s.fontScale, theme: s.theme, handsFree: s.handsFree, remindersOn: s.remindersOn, plan: s.plan, avatar: s.avatar, game: s.game, welcomed: s.welcomed }),
+  partialize: (s) => ({ lang: s.lang, voice: s.voice, fontScale: s.fontScale, theme: s.theme, handsFree: s.handsFree, onlineWake: s.onlineWake, remindersOn: s.remindersOn, plan: s.plan, avatar: s.avatar, game: s.game, welcomed: s.welcomed }),
 }));

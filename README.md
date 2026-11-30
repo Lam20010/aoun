@@ -12,6 +12,8 @@
 
 agentX hackathon · Ministry of Health track (early screening in neighbourhoods).
 
+[Watch the 96-second iPhone demo with Saudi Arabic dialogue and English captions](demo/Aoun-Rufaydah-Demo.mp4)
+
 ## عون 2.0 backend rehearsal
 
 Run `python rehearse.py` from `backend/` after installing the backend requirements. The rehearsal follows patient #1042 from an invitation to a verified screening and compares campaign options for Al-Yarmouk. The branch includes the integrated patient, clinician and Ministry API contracts. [Backend setup and judging scenarios](backend/README.md)

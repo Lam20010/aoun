@@ -73,7 +73,7 @@ export default function Inbox() {
     );
   };
 
-  useReadable([t('iTitle'), ...(head ? [head[0]] : []), ...(items ?? []).slice(0, 5).map((m) => ({ screening_invitation: t('iInvite'), campaign_invitation: t('homeCampaign'),
+  useReadable([...(head ? [head[0]] : []), ...(items ?? []).slice(0, 1).map((m) => ({ screening_invitation: t('iInvite'), campaign_invitation: t('homeCampaign'),
     appointment_reminder: t('iReminder'), rebooking_invitation: t('iRebook') } as Record<string, string>)[m.kind] + (m.visit ? '، ' + when(m.visit.start, locale) : ''))]);
   return (
     <Screen title={t('iTitle')}>

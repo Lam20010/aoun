@@ -14,6 +14,7 @@ const QUIET_SCREENS = ['/incoming', '/call', '/welcome'];
 
 export function HandsFree() {
   const on = useApp((s) => s.handsFree);
+  const onlineWake = useApp(s => s.onlineWake);
   const session = useAgentSession();
   const path = usePathname();
   const fails = useRef(0);
@@ -26,7 +27,8 @@ export function HandsFree() {
     const quiet = () => QUIET_SCREENS.some((p) => state.current.path.startsWith(p));
     const ensure = async () => {
       const { on: enabled, session: s } = state.current;
-      if (enabled && s.status === 'error' && s.active?.key === appAssistant.key) { s.stop(); return; }  // ends → effect runs again
+      if (quiet() && s.active?.key === appAssistant.key) { s.stop(); return; }
+      if (enabled && !s.inputIssue && s.status === 'error' && s.active?.key === appAssistant.key) { s.stop(); return; }  // ends → effect runs again
       if (!enabled || AppState.currentState !== 'active' || quiet() || s.active) return;
       const perm = await getRecordingPermissionsAsync().catch(() => null);
       if (!perm?.granted) return;
@@ -34,12 +36,12 @@ export function HandsFree() {
       timer.current = setTimeout(() => {
         const now = state.current;
         if (!now.on || now.session.active || quiet() || AppState.currentState !== 'active') return;
-        void now.session.start(appAssistant.key);
+        void now.session.start(appAssistant.key, undefined, undefined, true);
       }, Math.min(30000, 800 * 2 ** fails.current));
     };
     const sub = AppState.addEventListener('change', (next) => {
       const s = state.current.session;
-      if (next !== 'active' && s.active?.key === appAssistant.key) s.stop();
+      if (next === 'background' && s.active?.key === appAssistant.key) s.stop();
       if (next === 'active') void ensure();
     });
     void ensure();
@@ -52,9 +54,16 @@ export function HandsFree() {
     if (session.status === 'error') fails.current = Math.min(fails.current + 1, 6);
   }, [session.status]);
 
-  // Switching the setting off stops the assistant at once.
+  const previousOnline = useRef(onlineWake);
   useEffect(() => {
-    if (!on && session.active?.key === appAssistant.key) session.stop();
+    if (previousOnline.current !== onlineWake && onlineWake === 'allowed' && session.inputIssue && session.active?.key === appAssistant.key) session.stop();
+    previousOnline.current = onlineWake;
+  }, [onlineWake, session]);
+
+  const previouslyEnabled = useRef(on);
+  useEffect(() => {
+    if (previouslyEnabled.current && !on && session.active?.key === appAssistant.key) session.stop();
+    previouslyEnabled.current = on;
   }, [on, session]);
 
   return null;

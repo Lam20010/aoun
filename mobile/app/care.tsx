@@ -35,7 +35,7 @@ export default function Care() {
       body: mine.length ? T(`طبيبك راجع ${mine.length} نتيجة. شوفيها في سجلك.`, `Your doctor reviewed ${mine.length} result(s). See them in your record.`)
         : T('رفيدة توصلك النتيجة بعد ما يراجعها الطبيب، وترتّب المتابعة إذا احتجتي.', 'Rufaida sends the result after the doctor reviews it, and arranges follow-up if needed.') },
   ];
-  useReadable([T('خطة الرعاية', 'Care plan'), ...items.map((i) => i.title + '. ' + i.body)]);
+  useReadable([...items.slice(0, 1).map((i) => i.title + '. ' + i.body)]);
   return (
     <Screen title={T('خطة الرعاية', 'Care plan')}>
       <LinearGradient colors={['#6C9ABF', '#3BA6E0']} style={{ borderRadius: 24, padding: 22, minHeight: 120, justifyContent: 'flex-end' }}>

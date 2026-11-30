@@ -61,8 +61,10 @@ export default function Vitals() {
   );
   const history = (data?.history ?? []).filter((v) => v.kind === kind).slice(0, 8);
 
-  useReadable([t('vTitle'), ...KINDS.map((k) => { const v = data?.latest[k.kind];
-    return t(k.label) + ': ' + (v ? value(v) + ' ' + k.unit + (v.flag ? '، ' + (v.flag === 'urgent' ? t('vVeryHigh') : t(v.flag)) : '') : t('vNone')); })]);
+  const reading = data?.latest[kind];
+  useReadable([t(meta.label) + '، ' + (reading ? [value(reading) + ' ' + meta.unit,
+    reading.flag ? (reading.flag === 'urgent' ? t('vVeryHigh') : t(reading.flag)) : ''].filter(Boolean).join('، ') : t('vNone'))]);
+
   return (
     <Screen title={t('vTitle')}>
       <View style={[s.grid, { flexDirection: rtl ? 'row-reverse' : 'row' }]}>

@@ -76,8 +76,7 @@ export default function Home() {
   const campaign = latest?.campaign?.active ? latest : null;
   const dot = stage === 'invited' || stage === 'missed';
 
-  useReadable([t('hello') + ' ' + name, slot ? t('homeNext') + ': ' + when(slot.iso, locale) : t('noBooking'),
-    ...SERVICES.map((x) => t(x.key))]);
+  useReadable([slot ? t('homeNext') + '، ' + when(slot.iso, locale) : t('noBooking')]);
 
   const go = (to: string) => () => router.push(to as never);
   const asks = !slot ? [t('svcArrange'), t('bRide'), t('bWork')] : [t('homeNext'), t('svcResults')];
@@ -118,7 +117,7 @@ export default function Home() {
       <View style={s.pad}>
         <LinearGradient colors={GRAD.brand} start={{ x: rtl ? 1 : 0, y: 0 }} end={{ x: rtl ? 0 : 1, y: 1 }} style={s.hero}>
           <Row gap={12} style={{ alignItems: 'flex-start' }}>
-            <Pressable onPress={() => void rufaida.toggle()} accessibilityRole="button" accessibilityLabel={rufaida.name}>
+            <Pressable onPress={() => void rufaida.listenNow()} accessibilityRole="button" accessibilityLabel={rufaida.name}>
               <LiveAvatar size={52} mode={rufaida.mode} />
             </Pressable>
             <View style={{ flex: 1, gap: 2 }}>
@@ -138,8 +137,8 @@ export default function Home() {
             <Pressable onPress={go(slot ? '/plan' : campaign?.campaign_id ? `/offers?campaign=${campaign.campaign_id}` : '/offers')}
               style={({ pressed }) => [s.heroMain, pressed && { opacity: 0.7 }]} accessibilityRole="button">
               <Txt size={16} weight="600" color={C.teal} center>{slot ? t('viewPlan') : t('svcArrange')}</Txt></Pressable>
-            <Pressable onPress={() => void rufaida.toggle()} style={({ pressed }) => [s.heroAlt, pressed && { opacity: 0.7 }]} accessibilityRole="button">
-              <Txt size={16} weight="600" color="#FFFFFF" center>{rufaida.mine ? t('hfOn', { n: rufaida.name }) : t('rhAsk', { n: rufaida.name })}</Txt></Pressable>
+            <Pressable onPress={() => void rufaida.listenNow()} style={({ pressed }) => [s.heroAlt, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+              <Txt size={16} weight="600" color="#FFFFFF" center>{rufaida.permissionLabel ?? t('rhAsk', { n: rufaida.name })}</Txt></Pressable>
           </Row>
         </LinearGradient>
         <HScroll gap={8} pad={0}>

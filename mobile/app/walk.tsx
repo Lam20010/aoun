@@ -49,7 +49,7 @@ export default function Walk() {
   const elapsed = startedAt ? Math.floor((now - startedAt) / 60000) : 0;
   const secs = startedAt ? Math.floor((now - startedAt) / 1000) % 60 : 0;
 
-  useReadable([name, sub, why, ...steps]);
+  useReadable([name, sub]);
 
   const read = () => { try { Speech.stop(); Speech.speak([name, sub, ...steps].join('. '), { language: langInfo(lang).speech, rate: 0.95 }); } catch {} };
   const start = () => { setSaved(null); setStartedAt(Date.now()); setNow(Date.now()); tick.current = setInterval(() => setNow(Date.now()), 1000); };

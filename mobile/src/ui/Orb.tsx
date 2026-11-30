@@ -1,9 +1,8 @@
-// The Aoun orb: rings around the logo that breathe while the agent speaks.
+// The Aoun orb: rings around a white center that breathe while the agent speaks.
 import { useEffect, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import Svg, { Circle as SC, Defs, RadialGradient, Stop } from 'react-native-svg';
 
-import { AounLogo } from './AounLogo';
 
 export function Orb({ size = 170, active = false }: { size?: number; active?: boolean }) {
   const [v] = useState(() => new Animated.Value(0));
@@ -34,7 +33,6 @@ export function Orb({ size = 170, active = false }: { size?: number; active?: bo
         </Svg>
       </Animated.View>
       <View style={{ width: size * 0.46, height: size * 0.46, borderRadius: size, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#BDE6F7', shadowOpacity: 0.9, shadowRadius: 18 }}>
-        <AounLogo background="light" width={size * 0.37} />
       </View>
     </View>
   );

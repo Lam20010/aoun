@@ -49,7 +49,7 @@ export default function Meds() {
     return new Date(Date.UTC(2026, 0, 1, h - 3, m)).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' });
   };
 
-  useReadable(active.length ? active.map((m) => pick(m as never, 'name') + '، ' + m.dose + '، ' + m.times.map(timeTxt).join(' و ')) : [t('noMeds')]);
+  useReadable(active.length ? [active.map((m) => pick(m as never, 'name')).join('، ')] : [t('noMeds')]);
 
   const MedCard = ({ m }: { m: Med }) => (
     <Card style={{ gap: 8, opacity: m.active ? 1 : 0.7 }}>

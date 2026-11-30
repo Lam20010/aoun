@@ -37,6 +37,13 @@ export const C = { ...(scheme === 'dark' ? DARK : LIGHT) };
 export const GRAD: Grad = { ...(GRADS[scheme] as unknown as Grad) };
 export const R = { card: 22, pill: 999, tile: 18, row: 16 };
 
+// The phone call uses a blue surface in both system appearances.
+export const callColors = {
+  bg: '#0D3566', surface: '#164678', patient: '#225A93', dock: '#0A2B55',
+  edge: '#48729D', ink: '#FFFFFF', secondary: '#D8E9FB', accent: '#B9DFFF',
+  error: '#FFD2C8', gradient: ['#21578F', '#164678'] as const,
+};
+
 /** The new Aoun lockup: blue for light surfaces, white for dark ones. */
 export const LOGO: Record<Scheme, ImageSourcePropType> = {
   light: require('../assets/logo-light.png'),

@@ -110,7 +110,7 @@ export default function Booking() {
     return d ? (lang === 'ar' ? 'حي ' + d.ar : d.en) + (f.area === 'mine' ? T(' · حيّي', ' · my district') : '') : '…';
   })();
 
-  useReadable([t('bookingTitle'), areaLabel, ...shown.slice(0, 6).map((s) => when(s.iso, locale, { hour: 'numeric', minute: '2-digit' }) + '، ' + placeName(s, t, lang) + (s.doctor ? '، ' + pick(s.doctor as never, 'name') : ''))]);
+  useReadable([...shown.slice(0, 2).map((s) => when(s.iso, locale, { hour: 'numeric', minute: '2-digit' }) + '، ' + placeName(s, t, lang) + (s.doctor ? '، ' + pick(s.doctor as never, 'name') : ''))]);
 
   const book = (s: Slot) => {
     const doctor = s.doctor ? pick(s.doctor as never, 'name') : placeName(s, t, lang);

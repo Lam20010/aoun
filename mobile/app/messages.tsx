@@ -34,7 +34,7 @@ export default function Messages() {
 
   const current = docs?.find((d) => d.id === doc);
   const thread = msgs.filter((m) => m.doctor_id === doc);
-  useReadable(thread.slice(-4).map((m) => (m.sender === 'doctor' ? pick(current as never, 'name') : t('you')) + ': ' + m.body));
+  useReadable(thread.filter(m => m.sender === 'doctor').slice(-1).map((m) => (m.sender === 'doctor' ? pick(current as never, 'name') : t('you')) + ': ' + m.body));
 
   const send = async () => {
     const body = draft.trim();

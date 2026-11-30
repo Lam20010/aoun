@@ -38,8 +38,8 @@ export default function ConsultScreen() {
   const dir = { flexDirection: rtl ? 'row-reverse' : 'row' } as const;
   const up = data?.upcoming[0];
 
-  useReadable([t('cTitle'), t('cFree'), ...(up ? [t('cUpcoming') + ': ' + pick(up.doctor as never, 'name') + '، ' + when(up.start, locale)] :
-    (data?.doctors ?? []).map((d) => pick(d as never, 'name') + '، ' + pick(d as never, 'specialty')))]);
+  useReadable([ ...(up ? [t('cUpcoming') + ': ' + pick(up.doctor as never, 'name') + '، ' + when(up.start, locale)] :
+    (data?.doctors ?? []).slice(0, 1).map((d) => pick(d as never, 'name') + '، ' + pick(d as never, 'specialty')))]);
   return (
     <Screen title={t('cTitle')}>
       <Pill text={t('cFree')} />

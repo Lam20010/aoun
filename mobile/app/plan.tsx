@@ -37,7 +37,7 @@ export default function PlanScreen() {
   const { T } = useT();
   const addToCalendar = async () => { try { await Linking.openURL(await api.calendarLink()); } catch { Alert.alert(t('offline')); } };
 
-  useReadable(slot ? [when(slot.iso, locale), ...rows.map((r) => r.text)] : [t('noBooking')]);
+  useReadable(slot ? [when(slot.iso, locale), place] : [t('noBooking')]);
 
   const cancel = () => Alert.alert(t('cancelAppt'), t('cancelAsk'), [
     { text: t('back'), style: 'cancel' },

@@ -19,7 +19,7 @@ export default function MyFile() {
   const voice = useApp((s) => s.voice);
   const seh = me?.sehhaty;
   const name = (lang === 'ar' ? seh?.name_ar || seh?.first_name_ar : seh?.name_en || seh?.first_name_en) || demoFirstName(me?.gender ?? voice, lang);
-  useReadable([T('ملفي', 'My file'), name]);
+  useReadable([name]);
 
   const tiles = [
     { k: 'record', title: t('record'), icon: ICON.file, bg: '#0F2638', ink: C.teal, to: '/record' },

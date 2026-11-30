@@ -16,7 +16,7 @@ import { Avatar } from '../src/ui/Avatar';
 
 export default function Settings() {
   const { t, T, pick } = useT();
-  const { lang, voice, fontScale, theme, handsFree, set } = useApp();
+  const { lang, voice, fontScale, theme, handsFree, onlineWake, set } = useApp();
   const pickLang = (l: Lang) => { set({ lang: l }); api.language(l).catch(() => {}); };
   const me = useApp((st) => st.me);
   const seh = me?.sehhaty;
@@ -89,6 +89,14 @@ export default function Settings() {
             set({ handsFree: !!perm?.granted });
           }} />
         </Row>
+        {handsFree && <Row>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt size={15} weight="600">{T('النداء الصوتي عبر الإنترنت', 'Online wake listening')}</Txt>
+            <Txt size={13} color={C.muted}>{T('إذا تعذّر التعرّف بالجهاز، يرسل عون صوت الميكروفون إلى ElevenLabs لسماع النداء وأوامرك والتطبيق مفتوح.', 'If device recognition is unavailable, Aoun sends microphone audio to ElevenLabs to hear the wake phrase and commands while the app is open.')}</Txt>
+          </View>
+          <Switch value={onlineWake === 'allowed'} accessibilityLabel={T('النداء الصوتي عبر الإنترنت', 'Online wake listening')}
+            onValueChange={on => set({ onlineWake: on ? 'allowed' : 'off' })} />
+        </Row>}
       </Card>
       <Card style={{ gap: 10 }}>
         <Row gap={8}><Icon d={ICON.spark} size={18} color={C.mint} /><Txt size={16} weight="700">{t('themeTitle')}</Txt></Row>

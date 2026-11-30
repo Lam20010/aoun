@@ -38,7 +38,7 @@ export default function Notebook() {
 
   useReadable(seg === 'tests' ? tests.map((x) => x.name + '، ' + (x.booked ? t('confirmed') : x.last ? t('done') : t('due')))
     : seg === 'prefs' ? (prefs.length ? prefs : [t('noPrefs')])
-    : mine.length ? mine.map((r) => pick(r as never, 'title') + '، ' + (r.value ?? '') + ' ' + (r.unit ?? '') + '، ' + t((r.flag ?? 'normal') as Key)).concat(notes.map((n) => n.body))
+    : mine.length ? [...mine].sort((a, b) => b.taken_at.localeCompare(a.taken_at)).slice(0, 1).map((r) => [pick(r as never, 'title'), [r.value, r.unit].filter(Boolean).join(' '), r.flag ? t(r.flag as Key) : ''].filter(Boolean).join('، '))
     : [t('noResults')]);
 
   return (

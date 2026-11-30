@@ -740,7 +740,7 @@
     "tool_config": {
       "type": "client",
       "name": "read_screen",
-      "description": "Read something to the person with the phone's own voice: the open screen, or their own data. Use it whenever they ask you to read, tell them or go over their appointment, results, diagnoses, doctor's messages, medicines, health record, or everything. what = screen (whatever is open), plan (the appointment and its cost), results (screening results and doctor notes), diagnoses (results with a flag, diagnoses, doctor notes and referrals), messages (the latest messages from their doctor), medicines (active medicines with dose, times and instructions), record (the whole health record), everything (plan, diagnoses, medicines and messages). The phone opens the matching screen and reads it; stay silent until it returns. You never see the contents, so do not guess or repeat them; afterwards ask if they want anything explained by their doctor; vitals = the latest vital-sign readings; vaccines = vaccines due and booked.",
+      "description": "Read only the requested fact locally. Use screen for a concise summary of the current view. Opening alone is silent. Use detail for a specific appointment question. No screen contents are returned.",
       "response_timeout_secs": 120,
       "disable_interruptions": false,
       "interruption_mode": "allow",
@@ -756,11 +756,18 @@
         "type": "object",
         "required": [],
         "properties": {
+          "detail": {
+            "type": "string",
+            "description": "Optional, only for a question about one appointment detail.",
+            "enum": ["time", "place", "doctor", "cost", "pickup"]
+          },
           "what": {
             "type": "string",
             "description": "What to read. Default screen.",
             "enum": [
               "screen",
+              "appointments",
+              "file",
               "plan",
               "results",
               "diagnoses",

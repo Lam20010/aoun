@@ -2,17 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../src/i18n';
 import { useApp } from '../src/store';
-import { C, themed } from '../src/theme';
+import { C, callColors as B, themed } from '../src/theme';
 import { AounLogo } from '../src/ui/AounLogo';
-import { Avatar } from '../src/ui/Avatar';
 import { Icon, ICON } from '../src/ui/Icon';
 import { Circle, Row, Txt } from '../src/ui/kit';
+import { API_BASE } from '../src/config';
 import { useAgentSession } from '../src/voice/AgentSession';
 
 const chime = require('../assets/incoming-chime.wav');
@@ -42,9 +41,12 @@ export default function Incoming() {
   useFocusEffect(useCallback(() => {
     answered.current = false;
     let played = false;
+    const warmup = new AbortController();
     const ring = () => {
       if (played || answered.current) return;
       played = true;
+      // Wake the booking service while the phone rings; this request carries no patient data.
+      fetch(API_BASE + '/health', { signal: warmup.signal }).catch(() => {});
       player.play();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     };
@@ -54,7 +56,7 @@ export default function Incoming() {
       else player.pause();
     });
     // The chime is finite. Waiting on this screen never opens a microphone.
-    return () => { listener.remove(); player.pause(); };
+    return () => { warmup.abort(); listener.remove(); player.pause(); };
   }, [player]));
 
   useFocusEffect(useCallback(() => {
@@ -72,7 +74,7 @@ export default function Incoming() {
     player.pause();
     if (accept) {
       void session.start('booking-call', caller, invitation);
-      router.replace({ pathname: '/call', params: { voice: caller, ...(initial ? { intro: '1' } : {}) } });
+      router.replace({ pathname: '/call', params: { voice: caller, ...(invitation ? { invitation } : {}), ...(initial ? { intro: '1' } : {}) } });
     } else if (!initial && router.canGoBack()) {
       router.back();
     } else {
@@ -81,48 +83,47 @@ export default function Incoming() {
   };
 
   return (
-    <LinearGradient colors={['#062E48', '#0B3A55', '#002336']} style={[s.root, {
+    <View style={[s.root, {
       paddingTop: insets.top + 15, paddingBottom: insets.bottom + 24,
     }]}>
       <StatusBar style="light" />
-      <AounLogo background="dark" width={114} />
+
+      <AounLogo background="dark" width={90} />
       <View style={s.caller}>
-        <Txt size={16} color="#BDD8E9" center>{t('incoming')}</Txt>
-        <Txt size={46} color={C.white} weight="800" center>{t(caller === 'f' ? 'female' : 'male')}</Txt>
         <View accessible={false} importantForAccessibility="no-hide-descendants"
           style={[s.portrait, { width: diameter, height: diameter }]}>
           <Animated.View style={[s.halo, {
             opacity: reducedMotion ? 0.35 : pulse.interpolate({ inputRange: [0, 1], outputRange: [0.64, 0] }),
             transform: [{ scale: reducedMotion ? 1.12 : pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.32] }) }],
           }]} />
-          <View style={s.rim} />
-          <View style={s.face}><Avatar voice={caller} size={diameter * 0.81} /></View>
+          <View style={[s.rim, { width: diameter * 0.62, height: diameter * 0.62 }]} />
         </View>
+        <Txt size={32} color={B.ink} weight="500" center>{t(caller === 'f' ? 'female' : 'male')}</Txt>
+        <Txt size={16} color={B.secondary} center>{t('incoming')}</Txt>
       </View>
       <Row style={s.actions}>
         {([true, false] as const).map(accept => (
           <Pressable key={String(accept)} accessibilityRole="button" accessibilityLabel={t(accept ? 'accept' : 'decline')}
             onPress={() => respond(accept)} style={({ pressed }) => [s.action, pressed && { opacity: 0.7 }]}>
-            <Circle size={70} bg={accept ? '#47CE94' : '#DB4353'}>
+            <Circle size={64} bg={accept ? C.mintSoft : C.redBg}>
               <View style={accept ? undefined : { transform: [{ rotate: '135deg' }] }}>
-                <Icon d={ICON.phone} color={accept ? '#05392B' : C.white} size={29} width={2.2} />
+                <Icon d={ICON.phone} color={accept ? C.tileInk : C.redInk} size={26} />
               </View>
             </Circle>
-            <Txt size={16} weight="600" color={C.white} center>{t(accept ? 'accept' : 'decline')}</Txt>
+            <Txt size={15} color={B.ink} weight="500" center>{t(accept ? 'accept' : 'decline')}</Txt>
           </Pressable>
         ))}
       </Row>
-    </LinearGradient>
+    </View>
   );
 }
 
 const s = themed(() => StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', paddingHorizontal: 24 },
+  root: { flex: 1, backgroundColor: B.bg, alignItems: 'center', paddingHorizontal: 24 },
   caller: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   portrait: { justifyContent: 'center', alignItems: 'center', marginTop: 22, marginBottom: 16 },
-  halo: { ...StyleSheet.absoluteFill, borderRadius: 200, borderWidth: 1.4, borderColor: '#A2DFFF' },
-  rim: { ...StyleSheet.absoluteFill, borderRadius: 200, borderWidth: 1, borderColor: '#57869E', backgroundColor: '#17475E' },
-  face: { borderRadius: 150, overflow: 'hidden', backgroundColor: '#D8EDF7', borderWidth: 3, borderColor: '#98C6DC' },
+  halo: { ...StyleSheet.absoluteFill, borderRadius: 200, borderWidth: 1.4, borderColor: B.accent },
+  rim: { borderRadius: 200, backgroundColor: B.ink, shadowColor: B.accent, shadowRadius: 18, shadowOpacity: 0.6 },
   actions: { width: '100%', maxWidth: 360, justifyContent: 'space-around' },
   action: { alignItems: 'center', gap: 8, minWidth: 92 },
 }));

@@ -45,7 +45,12 @@ export default function Appointments() {
     const k = r.taken_at.slice(0, 10) + r.facility.id; (acc[k] = acc[k] || []).push(r); return acc;
   }, {})).sort((a, b) => b[0].taken_at.localeCompare(a[0].taken_at));
 
-  useReadable([T('مواعيدي', 'My appointments'), upcoming ? when(upcoming.iso, locale, { weekday: 'long', hour: 'numeric', minute: '2-digit' }) : T('ما عندك موعد قادم', 'No upcoming visit')]);
+  const historyLines = past.map(group => when(group[0].taken_at, locale, { day: 'numeric', month: 'long', year: 'numeric' }) + '، ' + pick(group[0].facility as never, 'name'));
+  if (awaitingResults) historyLines.unshift(T('تم الحضور، بانتظار نتيجة الفحص', 'Visit attended, awaiting the screening result'));
+  useReadable([...(seg === 'past'
+    ? (historyLines.length ? historyLines.slice(0, 1) : [T('ما عندك مواعيد سابقة', 'No previous visits')])
+    : upcoming ? [plan?.confirmed ? t('confirmed') : T('بانتظار التأكيد', 'Waiting to confirm'), when(upcoming.iso, locale), placeName(upcoming, t, lang)]
+      : [T('ما عندك موعد قادم', 'No upcoming visit')])]);
 
   const empty = (title: string, sub: string) => (
     <View style={s.empty}>
