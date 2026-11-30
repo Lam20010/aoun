@@ -3,7 +3,7 @@
 // ("افتحي أدويتي واقريها"). Leaving the app, starting a booking call, or switching the setting off stops the
 // microphone. If the connection drops, it reconnects with a growing pause so a fault never loops.
 import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { usePathname } from 'expo-router';
 import { getRecordingPermissionsAsync } from 'expo-audio';
 import { appAssistant } from '../agents/appAssistant';
@@ -26,6 +26,8 @@ export function HandsFree() {
     const clear = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
     const quiet = () => QUIET_SCREENS.some((p) => state.current.path.startsWith(p));
     const ensure = async () => {
+      // In a phone browser she answers when tapped; a background session there could talk over a call.
+      if (Platform.OS === 'web') return;
       const { on: enabled, session: s } = state.current;
       if (quiet() && s.active?.key === appAssistant.key) { s.stop(); return; }
       if (enabled && !s.inputIssue && s.status === 'error' && s.active?.key === appAssistant.key) { s.stop(); return; }  // ends → effect runs again

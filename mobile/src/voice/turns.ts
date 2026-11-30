@@ -79,7 +79,9 @@ export interface CaptionPart { bullet: boolean; text: string }
 export function captionParts(text: string): CaptionPart[] {
   const result: CaptionPart[] = [];
   const add = (value: string, bullet = false) => { if (value.trim()) result.push({ bullet, text: value.trim() }); };
-  for (const line of text.replace(/\s*[•●]\s*/g, '\n• ').split(/\r?\n/)) {
+  // Voice direction tags such as [happy] are for her voice only, never shown.
+  const shown = text.replace(/\[[^\]\n]{1,40}\]/g, ' ').replace(/[ \t]{2,}/g, ' ');
+  for (const line of shown.replace(/\s*[•●]\s*/g, '\n• ').split(/\r?\n/)) {
     const inline = /^(.{1,75}(?:خيارات|خيارين|مواعيد|options|choices)(?:[^:：]{0,22})[:：])\s*(.+?)(?:[.。]\s+(.+))?$/iu.exec(line);
     if (inline) {
       const choices = inline[2].split(/\s*(?:[؛;]|[،,](?![0-9٠-٩])|\s+(?:ولا|أو|او|or)\s+)\s*/iu).filter(Boolean);

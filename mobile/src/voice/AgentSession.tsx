@@ -217,6 +217,10 @@ function Inner({ children }: { children: ReactNode }) {
       setBookingRetry(null);
       clearServer();
     } else if (active) stop();
+    // A browser holds one voice connection at a time: close any that is still open, so two never speak at once.
+    if (Platform.OS === 'web' && convRef.current.status !== 'disconnected') {
+      try { void Promise.resolve(convRef.current.endSession()).catch(() => {}); } catch {}
+    }
     const my = ++runId.current;
     const { lang, addLine, voice: preferredVoice } = useApp.getState();
     const voice = voiceOverride ?? preferredVoice;
@@ -302,7 +306,8 @@ function Inner({ children }: { children: ReactNode }) {
         }).catch(() => { if (current()) { stop(); setStatus('error'); } });
       };
       const message = (who: 'u' | 'a', value: string) => {
-        const text = value.trim();
+        // Voice direction tags ([happy], [slowly]…) shape her delivery; they are never shown as words.
+        const text = value.replace(/\[[^\]\n]{1,40}\]/g, ' ').replace(/\s{2,}/g, ' ').trim();
         if (!current() || !text) return;
         if (assistant) {
           if (who === 'u') { assistant.receive(text, false); return; }
@@ -473,7 +478,9 @@ function Inner({ children }: { children: ReactNode }) {
         nativeFinished = true;
         try { convRef.current.endSession(); } catch {}
         setStatus('error');
-        if (!signalFailure || !k || key !== 'booking-call') { clearServer(); return; }
+        // On the web there is no second (WebView) call to fall back to: a late native connection
+        // and a fallback call would otherwise both speak.
+        if (!signalFailure || !k || key !== 'booking-call' || Platform.OS === 'web') { clearServer(); return; }
         // No conversation has bound this booking yet. Reuse it for an explicit WebSocket retry.
         openWebCall(false);
       };
