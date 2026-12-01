@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import * as Speech from 'expo-speech';
+import * as Speech from '../src/voice/deviceSpeech';
 import { Screen } from '../src/ui/Screen';
 import { RouteMap } from '../src/ui/RouteMap';
 import { Icon, ICON } from '../src/ui/Icon';

@@ -2,7 +2,7 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Speech from 'expo-speech';
+import * as Speech from '../voice/deviceSpeech';
 import { Icon, ICON } from './Icon';
 import { Button, Row, Txt } from './kit';
 import { C, themed, tile } from '../theme';

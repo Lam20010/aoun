@@ -4,7 +4,7 @@ import { Animated, Easing, GestureResponderEvent, LayoutChangeEvent, Pressable, 
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Speech from 'expo-speech';
+import * as Speech from '../src/voice/deviceSpeech';
 import Svg, { Circle as SC, Ellipse, G, Line, Path, Polygon, Rect, Text as ST } from 'react-native-svg';
 import { Icon, ICON } from '../src/ui/Icon';
 import { Avatar } from '../src/ui/Avatar';
